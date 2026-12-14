@@ -1,19 +1,19 @@
-# v0.5（未发布）
+# v0.5（2026-12-15）
 
-> 以下改动暂定为 v0.5，尚未创建新 Tag 或 GitHub Release；现有 `v0.4` Release 资产保持不变，`update.json` 仍指向 v0.4。
+> v0.5 发布包使用 `SMB-Server-V0.5.zip` 命名；ZIP SHA256 写入 GitHub Release 说明，不另行上传 `.sha256` 附件。`update.json` 指向 v0.5 Release，v0.4 Release 历史资产保持不变。
 
 - 新增 `THIRD_PARTY_NOTICES.md` 和 `licenses/`，整理 Samba、构建依赖、Rust 依赖、原上游项目和通知组件的许可证与来源。
 - 仓库级许可表述改用 GPLv3；保留上游 Rust 组件原有的 `GPL-3.0-or-later` 声明。
 - 新增 Windows 网络发现（WSD）支持：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
 - Android 10～17 使用原生 `smbwsdlock` 进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生失败时回退 `smbwsdlock.dex`/app_process（约 48 MB）。
 - 开机自启改为等待模式：刚开机没有可信局域网或共享存储尚未解锁时保持等待，网络出现且存储解锁后自动启动；等待期间关闭 `AUTO_START` 或手动停止会取消。
-- 在 APatch（Android 14／OnePlus 8T）验证模块安装、服务、原生多播锁和开机等待；APatch 模块列表识别到 WebUI（`web=true`），但页面未实际打开验证。
+- 在 APatch（Android 14／OnePlus 8T）验证模块安装、服务、CLI、原生多播锁、WSD 发现和开机等待；APatch 模块列表识别到 WebUI（`web=true`），但页面未实际打开验证。
 - WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”；保留内部兼容键 `NETBIOS_NAME`，不启用 NetBIOS 功能。
 - 项目/GitHub 仓库更名为 `Android-SMB-Server-Module`；后续 ZIP 文件使用 `SMB-Server-V{版本}.zip` 命名。
 - 修复安装/热更新时 `bin/wsdd2` 未设置可执行权限，导致 `smbctl` 启动检查失败的问题。
 - 模块版本调整为 `v0.5`（`versionCode 62`）；Rust 管理核心调整为 `0.5.0`。
 - 打包脚本会随附第三方通知、第三方许可证和 Rust 依赖许可证。
-- 未发布新版本；`update.json` 和当前 `v0.4` Release 资产保持不变。
+- 当前真机验证覆盖 Android 14（APatch）和 Android 17（KernelSU）；Android 9 回退、其他管理器与第三方 WebUI 宿主尚未逐一验证。
 
 # v0.4（2026-12-15）
 

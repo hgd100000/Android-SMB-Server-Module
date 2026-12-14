@@ -17,11 +17,12 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
-## v0.5 主要改动
+## v0.5（2026-12-15）主要改动
 
 - 新增 Windows 网络发现（WSD）：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
 - Android 10～17 使用原生 `smbwsdlock` Binder 辅助进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生启动失败时回退到 `smbwsdlock.dex`。
 - 开机自启支持等待模式：刚开机没有可信局域网或共享存储尚未解锁时保持等待，网络出现且存储解锁后自动启动；等待期间关闭 `AUTO_START` 或手动停止会取消。
+- 在 KernelSU（Android 17）与 APatch（Android 14）上完成真机验证；APatch 管理器的 WebUI 入口尚未实际打开验证。
 - WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”，不再宣传 NetBIOS 功能。
 - 修复安装和热更新时 `bin/wsdd2` 未设置可执行权限，导致服务启动检查失败的问题。
 - 补齐第三方组件通知、许可证文件和源码说明；仓库级许可以 GPLv3 表述。
