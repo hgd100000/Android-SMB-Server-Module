@@ -8,6 +8,9 @@
 - Android 10～17 使用原生 `smbwsdlock` 进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生失败时回退 `smbwsdlock.dex`/app_process（约 48 MB）。
 - 开机自启改为等待模式：刚开机没有可信局域网或共享存储尚未解锁时保持等待，网络出现且存储解锁后自动启动；等待期间关闭 `AUTO_START` 或手动停止会取消。
 - 在 APatch（Android 14／OnePlus 8T）验证模块安装、服务、CLI、原生多播锁、WSD 发现和开机等待；APatch 模块列表识别到 WebUI（`web=true`），但页面未实际打开验证。
+- 卸载清理改为停止服务/监听器后删除整个 `/data/adb/smbdwebui`（含配置、密码哈希、passdb、日志与运行时数据），并清除模块通知/通知频道；重新安装从默认配置开始。
+- WebUI 的“强制停止 smbd”改为“停止全部相关服务”，明确其与主停止流程都会停止 `smbd`、RPC、WSD 发现、多播锁和监听器；WSD 文案说明多播锁不修改系统 Wi‑Fi/网络设置且停止后释放，但可能略增唤醒耗电。
+- 停止流程清理 Samba 已退出 worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件，避免多次启停后持续累积。
 - WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”；保留内部兼容键 `NETBIOS_NAME`，不启用 NetBIOS 功能。
 - 项目/GitHub 仓库更名为 `Android-SMB-Server-Module`；后续 ZIP 文件使用 `SMB-Server-V{版本}.zip` 命名。
 - 修复安装/热更新时 `bin/wsdd2` 未设置可执行权限，导致 `smbctl` 启动检查失败的问题。

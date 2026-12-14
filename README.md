@@ -25,6 +25,8 @@
 - 在 KernelSU（Android 17）与 APatch（Android 14）上完成真机验证；APatch 管理器的 WebUI 入口尚未实际打开验证。
 - WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”，不再宣传 NetBIOS 功能。
 - 修复安装和热更新时 `bin/wsdd2` 未设置可执行权限，导致服务启动检查失败的问题。
+- 卸载改为清理全部模块数据（含配置、密码哈希、Samba 运行时与日志），并清除模块通知/通知频道。
+- 修正 WebUI 中“强制停止 smbd”的不准确文案；补充 Wi‑Fi 多播锁对系统设置和耗电影响的说明。
 - 补齐第三方组件通知、许可证文件和源码说明；仓库级许可以 GPLv3 表述。
 - 项目/GitHub 仓库改为 `Android-SMB-Server-Module`；后续 ZIP 使用 `SMB-Server-V{版本}.zip` 命名。
 
@@ -311,6 +313,7 @@ Windows 10/11 资源管理器“网络”视图使用 WS-Discovery，不依赖�
 - WSD 使用 UDP/TCP 3702；同时提供 LLMNR（UDP/TCP 5355）。服务只绑定当前首个可信局域网接口。
 - Windows 端需要开启网络发现，并使用专用网络配置；手机和 Windows 客户端必须在同一子网。
 - Android 10～17 使用原生 `bin/smbwsdlock` 持有 Wi‑Fi 多播锁，实测 PSS 约 0.9 MB；Android 9 或原生启动失败时回退到 `bin/smbwsdlock.dex`/app_process。状态 JSON 会报告 `wsdLockRunning` 与 `wsdLockMode`（`native`/`java`）。
+- Wi‑Fi 多播锁只改变系统对组播帧的接收过滤，不会修改 Wi‑Fi 开关、已保存网络、IP/DHCP、代理、VPN 或其他持久系统设置，也不是 WifiLock/CPU WakeLock；持有期间可能增加少量 Wi‑Fi 唤醒和耗电。建议不需要网络发现时关闭 WSD；停止服务或关闭 WSD 后辅助进程退出，多播锁随之释放。
 - 原生辅助进程仅在 SMB 服务运行且 WSD 开启时存在；不需要网络发现时可在 WebUI 关闭 WSD 开关。
 - 部分 Android ROM 或省电模式仍可能限制多播或后台进程；如无法发现，可直接使用 `\\<手机IP>\InternalStorage`。
 
@@ -413,13 +416,7 @@ sh "$MODDIR/control.sh" save_restart \
 | `/data/adb/smbdwebui/runtime/run` | PID 与运行时数据 |
 | `/data/adb/smbdwebui/runtime/tmp` | 模块专用临时目录，权限 0700 |
 
-升级时会保留 `config.conf`。解除安装时会删除已保存的 SMB 认证数据，但保留非机密配置，重新安装后可继续使用。
-
-需要完全清除所有设置时，可在卸载后手动删除：
-
-```sh
-su -c 'rm -rf /data/adb/smbdwebui'
-```
+升级时会保留 `config.conf`。解除安装时会先停止服务与监听器，清除模块通知与通知频道（若开启过通知），然后删除整个 `/data/adb/smbdwebui`（包含配置、SMB 密码哈希、Samba passdb、日志与运行时状态）。重新安装会从默认配置开始；如需保留配置，请在卸载前自行备份。通知频道删除优先以 system UID 执行；如果当前 Root 管理器不支持该降权调用，会退化为仅取消当前通知，频道可能仍需在系统通知设置中手动清理。
 
 ## 日志与诊断
 
@@ -446,11 +443,12 @@ su
 
 - 启动时确认必要服务器与 RPC 程序可执行，并检查设置端口的 LISTEN socket inode 确实由本模块 `smbd` 持有。
 - 启动等待通过 inotify 事件与一次性 5 秒期限驱动；停止时通过 pidfd 发送信号并等待进程退出。
-- 启停、设置与认证操作共用 flock；设置使用同目录临时文件、fsync 与 rename 保存。
+- 启停、设置与认证操作共用 flock；监听器使用非阻塞 `watch.lock` 保证单实例。设置使用同目录临时文件、fsync 与 rename 保存。
+- 启动、停止、通知发送和监听器终止都有超时；进程退出后内核会释放 `flock`。控制锁本身是阻塞互斥，当前持锁路径中没有无超时的外部等待；停止/重启时可能短暂排队，但未发现模块内永久自锁。
 - 监听器接收 rtnetlink、inotify、CE 属性与 master pidfd 事件；服务运行中遇到配置变更或 `smbd` 崩溃时继续按原有重试策略恢复。
 - 监听器只在服务启动时存在，断网确认停止后立即退出；不会因为网络恢复而自动重新拉起 `smbd`。
 - 异常记录写入 `module.log`；Samba 标准输出与错误输出保留在 `runtime/log`。
-- 停止服务时会终止 `smbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg` 以及监听器，并等待其退出。
+- 停止服务时会通过 pidfd 发送 SIGTERM，超时后发送 SIGKILL 并等待退出；覆盖 `smbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg`、`wsdd2`、原生/Java WSD 多播锁辅助进程和监听器，并清理已退出 Samba worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件。主界面的“停止 SMB 服务”和维护中心的“停止全部相关服务”执行同一完整流程；一次性通知辅助进程会在停止命令返回前完成或超时回收，不常驻。
 - 系统通知默认关闭；开启后启动成功显示“SMB Server／正在运行”，停止后更新为“SMB Server／已停止”。每次发送都启动一次性 `app_process`，直接调用现有通知 Dex，使用独立会话并迁入根 cgroup，最多等待 3 秒，超时则回收，无常驻通知服务。
 - 关闭通知开关后不再发送新通知；已经显示的通知无法由现有 Dex 撤回，需要用户手动划掉。通知正文使用简体，标题为 `SMB Server`；通知渠道名为英文 `SMB Server`。
 - 没有常驻定时巡检。Samba 自身的连接与协议计时器仍可能使用 CPU／网络，不宣称整个服务零功耗。

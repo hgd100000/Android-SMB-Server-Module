@@ -188,7 +188,7 @@
                 <div class="setting-main">
                     <div>
                         <div class="setting-title" data-i18n="wsdDiscovery">Windows 网络发现（WSD）</div>
-                        <div class="setting-sub" data-i18n="wsdDiscoveryDesc">允许 Windows 10/11 在“网络”中发现此设备；使用多播，不会启用 NetBIOS 或 SMB1。</div>
+                        <div class="setting-sub" data-i18n="wsdDiscoveryDesc">允许 Windows 10/11 在“网络”中发现此设备。服务运行且开关开启时会临时持有 Wi‑Fi 多播接收锁以接收发现报文；不修改系统 Wi‑Fi／网络设置，服务停止或关闭开关后释放，可能略微增加 Wi‑Fi 唤醒耗电。不会启用 NetBIOS 或 SMB1。</div>
                     </div>
                     <label class="toggle"><input type="checkbox" id="conf-WSD_ENABLED"><span class="slider"></span></label>
                 </div>
@@ -215,7 +215,8 @@
                 <button class="btn btn-secondary" id="btn-status-text"> <span data-i18n="textStatus">文字状态</span></button>
                 <button class="btn btn-secondary" id="btn-refresh-card"> <span data-i18n="refreshCard">刷新模块卡片</span></button>
             </div>
-            <button class="btn btn-warn" id="btn-force-stop" style="width:100%; margin-bottom:12px;"> <span data-i18n="forceStop">强制停止 smbd</span></button>
+            <button class="btn btn-warn" id="btn-force-stop" style="width:100%; margin-bottom:12px;"> <span data-i18n="forceStop">停止全部相关服务</span></button>
+            <div class="small" data-i18n="forceStopDesc">停止 smbd、RPC、WSD 发现与监听器，并释放 Wi‑Fi 多播锁；不影响其他应用。</div>
             <div class="small" data-i18n="cacheHint">如果模块卡片没有立刻更新，返回模块列表再进入通常会刷新。</div>
         </div>
     </div>

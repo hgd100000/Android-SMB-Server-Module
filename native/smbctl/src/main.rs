@@ -690,8 +690,24 @@ impl App {
         if !lock.is_empty() {
             os::terminate(&lock)?;
         }
+        self.clean_runtime_sockets();
         self.log("停机完成");
         Ok(())
+    }
+    fn clean_runtime_sockets(&self) {
+        for relative in ["private/msg.sock", "ncalrpc/np"] {
+            let dir = self.rt.join(relative);
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    let _ = if path.is_dir() {
+                        fs::remove_dir_all(&path)
+                    } else {
+                        fs::remove_file(&path)
+                    };
+                }
+            }
+        }
     }
     fn start(&self, c: &mut Config) -> Result<()> {
         if os::network()?.is_empty() {

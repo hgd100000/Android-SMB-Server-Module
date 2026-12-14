@@ -39,6 +39,8 @@ public final class SmbNotifyUtil {
         return android.graphics.drawable.Icon.createWithBitmap(buildSmbIconBitmap(96));
     }
     static final String CHANNEL = "SMB_SERVER_EVENTS_V2";
+    private static final String NOTIFICATION_TAG = "smbdwebui";
+    private static final int NOTIFICATION_ID = 20261011;
     interface Backend {
         boolean available() throws Exception;
         void send() throws Exception;
@@ -68,6 +70,19 @@ public final class SmbNotifyUtil {
         return (IBinder) Class.forName("android.os.ServiceManager")
             .getMethod("checkService", String.class).invoke(null, "notification");
     }
+    static Context systemContext() throws Exception {
+        if (android.os.Looper.myLooper() == null) android.os.Looper.prepareMainLooper();
+        Class<?> threadClass = Class.forName("android.app.ActivityThread");
+        Object thread = threadClass.getMethod("systemMain").invoke(null);
+        return (Context) threadClass.getMethod("getSystemContext").invoke(thread);
+    }
+    static void cancel() throws Exception {
+        NotificationManager manager = systemContext().getSystemService(NotificationManager.class);
+        if (manager == null) throw new NullPointerException("notification manager unavailable");
+        manager.cancel(NOTIFICATION_TAG, NOTIFICATION_ID);
+        manager.deleteNotificationChannel(CHANNEL);
+        System.out.println("SMB_NOTIFY_CANCELLED");
+    }
     static Map<String,String> readInput() throws Exception {
         Map<String,String> fields = new HashMap<>();
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -83,6 +98,10 @@ public final class SmbNotifyUtil {
     }
     public static void main(String[] args) {
         try {
+            if (args.length == 1 && args[0].equals("cancel")) {
+                cancel();
+                return;
+            }
             if (args.length != 2 || !args[0].equals("notify") || !args[1].equals("--stdin"))
                 throw new IllegalArgumentException("expected notify --stdin");
             final Map<String,String> fields = readInput();
@@ -93,10 +112,7 @@ public final class SmbNotifyUtil {
                     return service != null && service.isBinderAlive();
                 }
                 public void send() throws Exception {
-                    if (android.os.Looper.myLooper() == null) android.os.Looper.prepareMainLooper();
-                    Class<?> threadClass = Class.forName("android.app.ActivityThread");
-                    Object thread = threadClass.getMethod("systemMain").invoke(null);
-                    Context context = (Context) threadClass.getMethod("getSystemContext").invoke(thread);
+                    Context context = systemContext();
                     NotificationManager manager = context.getSystemService(NotificationManager.class);
                     if (manager == null) throw new NullPointerException("notification manager unavailable");
                     NotificationChannel channel = new NotificationChannel(CHANNEL, "SMB Server", NotificationManager.IMPORTANCE_DEFAULT);
@@ -123,7 +139,7 @@ public final class SmbNotifyUtil {
                         .setContentText(fields.getOrDefault("TEXT", ""))
                         .setStyle(new Notification.BigTextStyle().bigText(fields.getOrDefault("BIGTEXT", fields.getOrDefault("TEXT", ""))))
                         .setOnlyAlertOnce(true).setAutoCancel(true).setShowWhen(true).build();
-                    manager.notify("smbdwebui", 20261011, notification);
+                    manager.notify(NOTIFICATION_TAG, NOTIFICATION_ID, notification);
                 }
             });
             System.out.println(result);
