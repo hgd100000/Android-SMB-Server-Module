@@ -120,6 +120,21 @@ impl App {
             self.log(&format!("WSD 启动失败：{error}"));
         }
     }
+    fn boot_wait_marker(&self) -> PathBuf {
+        self.rt.join("boot_wait")
+    }
+    fn boot_waiting(&self) -> bool {
+        self.boot_wait_marker().exists()
+    }
+    fn clear_boot_wait(&self) {
+        let _ = fs::remove_file(self.boot_wait_marker());
+    }
+    fn finish_boot_wait(&self) {
+        if self.boot_waiting() {
+            self.clear_boot_wait();
+            self.log("开机等待结束：可信局域网和共享存储已就绪");
+        }
+    }
     fn start_wsd_lock(&self) -> Result<()> {
         if !self.wsd_lock_pids()?.is_empty() {
             return Ok(());
@@ -461,6 +476,7 @@ impl App {
         let lock_native = !self.wsd_lock_native_pids()?.is_empty();
         let lock_java = !self.wsd_lock_java_pids()?.is_empty();
         let waiting_storage = c["ENABLED"] == "1" && !self.shares_ready(&c)?;
+        let waiting_network = c["ENABLED"] == "1" && n.is_empty();
         let share_addresses = |name: &str| {
             n.iter()
                 .map(|(_, a)| {
@@ -493,6 +509,7 @@ impl App {
             "running": running,
             "processRunning": !ps.is_empty(),
             "waitingStorage": waiting_storage,
+            "waitingNetwork": waiting_network,
             "pid": ps.iter().map(|p| p.pid.to_string()).collect::<Vec<_>>().join(" "),
             "version": self.version("smbd"),
             "sharePath": first.path.clone(),
@@ -536,8 +553,12 @@ impl App {
         }
         let state = if s["running"] == true {
             "运行中"
+        } else if s["waitingStorage"] == true && s["waitingNetwork"] == true {
+            "等待网络与用户解锁"
         } else if s["waitingStorage"] == true {
             "等待用户解锁／存储解密"
+        } else if s["waitingNetwork"] == true {
+            "等待可信局域网"
         } else {
             "已停止"
         };
@@ -708,6 +729,7 @@ impl App {
         }
         if self.ready(c)? {
             self.ensure_wsd(c);
+            self.finish_boot_wait();
             return Ok(());
         }
         self.halt()?;
@@ -765,6 +787,7 @@ impl App {
         }
         self.detach_servers()?;
         self.ensure_wsd(c);
+        self.finish_boot_wait();
         c.insert("ENABLED".into(), "1".into());
         config::save(&self.cfg(), c)?;
         for f in ["pending_auth_start"] {
@@ -787,6 +810,7 @@ impl App {
     fn stop(&self, c: &mut Config) -> Result<()> {
         let was_running = self.pids().map(|p| !p.is_empty()).unwrap_or(false);
         self.halt()?;
+        self.clear_boot_wait();
         c.insert("ENABLED".into(), "0".into());
         config::save(&self.cfg(), c)?;
         let _ = fs::remove_file(self.rt.join("interface_key"));
@@ -981,10 +1005,23 @@ impl App {
                 self.wait_boot()?;
                 let _lock = self.lock()?;
                 let mut c = self.load()?;
-                if c["AUTO_START"] != "1" || os::network()?.is_empty() {
+                if c["AUTO_START"] != "1" {
                     self.stop(&mut c)?;
                     watch::stop(self)?;
                     self.card()?;
+                    return Ok(());
+                }
+                let network_ready = !os::network()?.is_empty();
+                let shares_ready = self.shares_ready(&c)?;
+                if !network_ready || !shares_ready {
+                    config::atomic(&self.boot_wait_marker(), b"1", 0o600)?;
+                    c.insert("ENABLED".into(), "1".into());
+                    config::save(&self.cfg(), &c)?;
+                    self.card()?;
+                    self.ensure_watcher(&mut c)?;
+                    self.log(&format!(
+                        "开机等待：可信局域网={network_ready}，共享存储就绪={shares_ready}"
+                    ));
                     return Ok(());
                 }
                 self.start_or_reset(&mut c)?;

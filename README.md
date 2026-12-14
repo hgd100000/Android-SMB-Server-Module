@@ -21,6 +21,7 @@
 
 - 新增 Windows 网络发现（WSD）：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
 - Android 10～17 使用原生 `smbwsdlock` Binder 辅助进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生启动失败时回退到 `smbwsdlock.dex`。
+- 开机自启支持等待模式：刚开机没有可信局域网或共享存储尚未解锁时保持等待，网络出现且存储解锁后自动启动；等待期间关闭 `AUTO_START` 或手动停止会取消。
 - WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”，不再宣传 NetBIOS 功能。
 - 修复安装和热更新时 `bin/wsdd2` 未设置可执行权限，导致服务启动检查失败的问题。
 - 补齐第三方组件通知、许可证文件和源码说明；仓库级许可以 GPLv3 表述。
@@ -42,7 +43,7 @@
 
 ### 启停、网络与进程
 
-- `AUTO_START` 开机自启动开关恢复显示并生效：只有在可信局域网存在时才启动，否则开机直接复位退出。
+- `AUTO_START` 开机自启动开关恢复显示并生效（v0.5 起支持等待网络与解锁，见“开机自启动”）。
 - 断网后 3 秒检查一次；确认仍无可信局域网时，停止 Samba 与 RPC 辅助进程、刷新卡片，并让监听器退出。之后重新联网不会自动启动。
 - Rust 管理核心启动的 `smbd` 与监听器使用独立会话，并迁入根 cgroup，避免管理器多任务卡片被划掉时被连带杀死。
 - 生成配置时 `interfaces` 始终包含 `127.0.0.1/8`（loopback）；`BIND_INTERFACES=1` 或 `AUTO_START=1` 时使用 `bind interfaces only = yes`。
@@ -115,7 +116,7 @@
 
 所有启动路径都会检查可信局域网：开机自启、手动启动、重启与配置变更后的重启。没有可信局域网时不会启动 `smbd`。
 
-`AUTO_START=1` 时，开机流程会在 `sys.boot_completed` 后一次性检查当前可信局域网：有则按正常流程启动，没有则复位停止并退出，不会等待后续联网。服务运行期间可信局域网断开时，监听器在 3 秒后复核；确认仍无局域网后停止全部服务并退出。此后重新联网不会自动启动，必须手动启动，或等下一次开机且 `AUTO_START=1`。
+`AUTO_START=1` 时，开机流程会在 `sys.boot_completed` 后检查可信局域网和共享存储：条件不满足时保持等待，网络出现且共享存储解锁后自动启动。等待由 watcher 的事件循环完成，不使用周期轮询。服务运行期间可信局域网断开时，监听器在 3 秒后复核；确认仍无局域网后停止全部服务并退出。此后重新联网不会自动启动，必须手动启动，或等下一次开机且 `AUTO_START=1`。
 
 ### 认证模式
 
@@ -167,13 +168,13 @@
 |---|---|---|---|
 | KernelSU | 支持 | `ksu.exec` | Android 17／OnePlus PLK110 真机验证 |
 | KernelSU Next | 预期兼容 | `ksu.exec` | 未真机验证 |
-| APatch | 预期兼容 | `ap.exec` | 未真机验证 |
+| APatch | 支持 | `ap.exec` | Android 14／OnePlus 8T 验证安装、服务、CLI、原生多播锁和开机等待；WebUI 入口未实际打开验证 |
 | Magisk 26.4.2+ | 格式／脚本兼容 | 管理器本身无模块 WebUI；可用 CLI／`action.sh`，或尝试 MMRL／KsuWebUI 等第三方宿主 | 未真机验证 |
 | SukiSU／ReSukiSU 等 KernelSU 分支 | 预期兼容 | `ksu.exec` | 未真机验证 |
 
-本模块不依赖 Zygisk 或 metamodule。模块安装脚本使用 Magisk 兼容的 `customize.sh`／`set_perm` 接口；APatch、KernelSU Next 和 KernelSU 分支沿用这套模块格式。通知与多播锁辅助进程使用 root 权限的 `app_process`/系统 Binder，目前只在 KernelSU 上实测，其他管理器需单独验证。
+本模块不依赖 Zygisk 或 metamodule。模块安装脚本使用 Magisk 兼容的 `customize.sh`／`set_perm` 接口；APatch、KernelSU Next 和 KernelSU 分支沿用这套模块格式。通知与多播锁辅助进程使用 root 权限的 `app_process`/系统 Binder，已在 KernelSU 与 APatch 上实测；APatch 管理器已识别模块 WebUI（`web=true`），但 WebUI 页面本身尚未实际打开验证。
 
-当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；Android 9 使用 Java 多播锁回退。当前只在 Android 17 + KernelSU 上做过完整真机验证，其他 Android 版本、ROM 与 Root 管理器尚未逐一验证。
+当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；Android 9 使用 Java 多播锁回退。当前真机验证覆盖 Android 14（APatch）与 Android 17（KernelSU）；其他 Android 版本、ROM 与 Root 管理器尚未逐一验证。
 
 ## 安装
 
@@ -275,11 +276,11 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 
 ### 开机自启动
 
-`AUTO_START=1` 时，`service.sh` 会调用原生 `boot`，在开机完成后检查可信局域网：
+`AUTO_START=1` 时，`service.sh` 会调用原生 `boot`，在开机完成后检查可信局域网和共享存储：
 
-- 有可信局域网：执行正常启动流程，并拉起唯一的原生监听器；
-- 无可信局域网：停止并复位，刷新模块卡片为“已停止”，不保留后台进程；
-- 开机时没有可信局域网，之后才连上局域网：不会自动补启动；
+- 有可信局域网且共享存储已可用：执行正常启动流程，并拉起唯一的原生监听器；
+- 没有可信局域网，或共享存储尚未解锁：保持等待；网络出现且共享存储可用后自动启动；
+- 等待期间修改 `AUTO_START=0` 或手动停止：取消等待并退出；
 - 断网 3 秒后停止服务并退出监听器；之后重新联网不会自动恢复。
 
 ### 协议与接口
@@ -460,8 +461,9 @@ WebUI / action.sh → control.sh → bin/smbctl
   设置解析、JSON、进程与 socket 查询、原子保存、序列化启停
 
 service.sh → bin/smbctl boot
-  开机完成 → AUTO_START 与可信局域网检查
-             → 正常启动（smbd + 原生监听器）或复位退出
+  开机完成 → AUTO_START 与网络/存储检查
+             → 条件不满足：等待网络/存储解锁
+             → 条件满足：正常启动（smbd + 原生监听器）
 
 control.sh start / restart / save_restart
   → 正常启动 smbd

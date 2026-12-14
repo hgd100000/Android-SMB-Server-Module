@@ -77,12 +77,19 @@ fn reconcile(a: &App) -> Result<bool> {
     let _lock = a.lock()?;
     let mut c = a.load()?;
     let n = os::network()?;
+    if a.boot_waiting() && c["AUTO_START"] != "1" {
+        a.stop(&mut c)?;
+        a.card()?;
+        a.log("开机等待已取消：AUTO_START 已关闭");
+        return Ok(false);
+    }
     if c["ENABLED"] != "1" {
         let was_running = !a.pids()?.is_empty();
         if was_running {
             a.halt()?;
             a.notify_state(&c, false);
         }
+        a.clear_boot_wait();
         a.card()?;
         return Ok(false);
     }
@@ -113,6 +120,9 @@ fn reconcile(a: &App) -> Result<bool> {
         a.start(&mut c)?;
     }
     a.ensure_wsd(&c);
+    if a.boot_waiting() && a.ready(&c)? {
+        a.finish_boot_wait();
+    }
     a.card()?;
     Ok(true)
 }
@@ -261,7 +271,7 @@ pub fn run(a: &App) -> Result<()> {
                 true
             }
         };
-        if network_gone {
+        if network_gone && !a.boot_waiting() {
             let deadline =
                 *loss_deadline.get_or_insert_with(|| Instant::now() + Duration::from_secs(3));
             if Instant::now() >= deadline {

@@ -6,6 +6,8 @@
 - 仓库级许可表述改用 GPLv3；保留上游 Rust 组件原有的 `GPL-3.0-or-later` 声明。
 - 新增 Windows 网络发现（WSD）支持：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
 - Android 10～17 使用原生 `smbwsdlock` 进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生失败时回退 `smbwsdlock.dex`/app_process（约 48 MB）。
+- 开机自启改为等待模式：刚开机没有可信局域网或共享存储尚未解锁时保持等待，网络出现且存储解锁后自动启动；等待期间关闭 `AUTO_START` 或手动停止会取消。
+- 在 APatch（Android 14／OnePlus 8T）验证模块安装、服务、原生多播锁和开机等待；APatch 模块列表识别到 WebUI（`web=true`），但页面未实际打开验证。
 - WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”；保留内部兼容键 `NETBIOS_NAME`，不启用 NetBIOS 功能。
 - 项目/GitHub 仓库更名为 `Android-SMB-Server-Module`；后续 ZIP 文件使用 `SMB-Server-V{版本}.zip` 命名。
 - 修复安装/热更新时 `bin/wsdd2` 未设置可执行权限，导致 `smbctl` 启动检查失败的问题。
@@ -33,7 +35,7 @@
 
 ## 启停、网络与进程
 
-- `AUTO_START` 开机自启动开关恢复显示并生效：只有存在可信局域网时才启动，否则开机直接复位退出。
+- `AUTO_START` 开机自启动开关恢复显示并生效：v0.4 时只有存在可信局域网才启动；v0.5 起改为等待网络与共享存储解锁。
 - 断网后 3 秒复核；确认仍无可信局域网时停止 Samba、RPC 辅助进程并刷新卡片，监听器退出。之后重新联网不会自动启动。
 - 移除旧的等待网络状态；相关启停路径改为直接复位。
 - `smbd`、监听器与通知子进程使用独立会话，并尝试迁入根 cgroup，避免被模块管理器进程组连带杀死。

@@ -13,24 +13,30 @@
     Object.assign(I18N["zh-Hant"], {
         addShare:"新增分享", removeShare:"刪除", shareLabel:"分享",
         waitingStorage:"等待使用者解鎖／儲存解密",
+        waitingNetwork:"等待可信任區域網路",
+        waitingNetworkAndStorage:"等待可信任區域網路與儲存解鎖",
         shareInvalid:"請完整填寫分享名稱與路徑，並確認名稱不重複。",
-        autoStartDesc:"開機後若存在可信任區域網路，會自動啟動 smbd。",
+        autoStartDesc:"開機後等待可信任區域網路與儲存解鎖，條件滿足後自動啟動 smbd。",
         notifySettings:"系統通知", notifyEnabled:"啟用系統通知",
         notifyEnabledDesc:"僅保留一條 SMB Server 通知：執行時顯示執行狀態，停止後更新為已停止。關閉後不再傳送新通知；已顯示的通知需手動滑掉。"
     });
     Object.assign(I18N["zh-Hans"], {
         addShare:"添加共享", removeShare:"删除", shareLabel:"共享",
         waitingStorage:"等待用户解锁／存储解密",
+        waitingNetwork:"等待可信任局域网",
+        waitingNetworkAndStorage:"等待可信任局域网与存储解锁",
         shareInvalid:"请完整填写共享名称与路径，并确认名称不重复。",
-        autoStartDesc:"开机后若存在可信任局域网，会自动启动 smbd。",
+        autoStartDesc:"开机后等待可信任局域网与存储解锁，条件满足后自动启动 smbd。",
         notifySettings:"系统通知", notifyEnabled:"启用系统通知",
         notifyEnabledDesc:"仅保留一条 SMB Server 通知：运行时显示运行状态，停止后更新为已停止。关闭后不再发送新通知；已显示的通知需手动划掉。"
     });
     Object.assign(I18N["en"], {
         addShare:"Add share", removeShare:"Remove", shareLabel:"Share",
         waitingStorage:"Waiting for storage unlock/decryption",
+        waitingNetwork:"Waiting for a trusted LAN",
+        waitingNetworkAndStorage:"Waiting for a trusted LAN and storage unlock",
         shareInvalid:"Enter a unique name and path for every share.",
-        autoStartDesc:"Start smbd at boot when a trusted LAN is available.",
+        autoStartDesc:"At boot, wait for a trusted LAN and storage unlock, then start smbd automatically.",
         notifySettings:"System notifications", notifyEnabled:"Enable system notifications",
         notifyEnabledDesc:"Keep a single SMB Server notification: running state while active, updated to stopped after shutdown. Turning it off stops new notifications; an existing notification must be dismissed manually."
     });
@@ -450,8 +456,17 @@
     function renderStatus(j) {
         lastStatus=j;
         const isRunning = !!j.running;
+        const waitingStorage = !!j.waitingStorage;
+        const waitingNetwork = !!j.waitingNetwork;
         document.body.className = isRunning ? "running" : "stopped";
-        elements.statusText.textContent = isRunning ? t("running") : (j.waitingStorage ? t("waitingStorage") : t("stopped"));
+        const waitingText = waitingStorage && waitingNetwork
+            ? t("waitingNetworkAndStorage")
+            : waitingStorage
+                ? t("waitingStorage")
+                : waitingNetwork
+                    ? t("waitingNetwork")
+                    : "";
+        elements.statusText.textContent = isRunning ? t("running") : (waitingText || t("stopped"));
         if (isRunning && j.pid) {
             elements.pidBadge.textContent = "PID: " + j.pid;
             elements.pidBadge.classList.remove('hidden');
