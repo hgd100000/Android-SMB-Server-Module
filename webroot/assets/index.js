@@ -34,6 +34,21 @@
         notifySettings:"System notifications", notifyEnabled:"Enable system notifications",
         notifyEnabledDesc:"Keep a single SMB Server notification: running state while active, updated to stopped after shutdown. Turning it off stops new notifications; an existing notification must be dismissed manually."
     });
+    Object.assign(I18N["zh-Hant"], {
+        netbiosName:"NetBIOS / WSD 名稱",
+        wsdDiscovery:"Windows 網路探索（WSD）",
+        wsdDiscoveryDesc:"允許 Windows 10/11 在「網路」中發現此裝置；使用多播，不會啟用 NetBIOS 或 SMB1。"
+    });
+    Object.assign(I18N["zh-Hans"], {
+        netbiosName:"NetBIOS / WSD 名称",
+        wsdDiscovery:"Windows 网络发现（WSD）",
+        wsdDiscoveryDesc:"允许 Windows 10/11 在“网络”中发现此设备；使用多播，不会启用 NetBIOS 或 SMB1。"
+    });
+    Object.assign(I18N["en"], {
+        netbiosName:"NetBIOS / WSD name",
+        wsdDiscovery:"Windows network discovery (WSD)",
+        wsdDiscoveryDesc:"Allow Windows 10/11 to find this device under Network. Uses multicast; does not enable NetBIOS or SMB1."
+    });
     let lang=localStorage.getItem("smbdwebui_lang")||"zh-Hans";
     if(!I18N[lang]) lang="zh-Hans";
     let lastStatus=null;
@@ -101,6 +116,7 @@
             PORT: $('conf-PORT'),
             NETBIOS_NAME: $('conf-NETBIOS_NAME'),
             WORKGROUP: $('conf-WORKGROUP'),
+            WSD_ENABLED: $('conf-WSD_ENABLED'),
             AUTH_MODE: $('conf-AUTH_MODE'),
             SMB_USERNAME: $('conf-SMB_USERNAME')
         }
@@ -308,7 +324,7 @@
         "SHARE_LIST",
         "MIN_PROTOCOL", "MAX_PROTOCOL", "BIND_INTERFACES",
         "INTERFACES_AUTO", "EXTRA_INTERFACES", "PORT",
-        "NETBIOS_NAME", "WORKGROUP", "AUTH_MODE", "SMB_USERNAME"
+        "NETBIOS_NAME", "WORKGROUP", "WSD_ENABLED", "AUTH_MODE", "SMB_USERNAME"
     ]);
 
     const pendingKeys = new Set();

@@ -31,6 +31,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("PORT", "445"),
     ("NETBIOS_NAME", "ANDROIDSMB"),
     ("WORKGROUP", "WORKGROUP"),
+    ("WSD_ENABLED", "1"),
     ("AUTH_MODE", "guest"),
     ("SMB_USERNAME", "speedbackup"),
 ];
@@ -250,6 +251,7 @@ pub fn validate(c: &Config) -> Result<()> {
         "NOTIFY_ENABLED",
         "BIND_INTERFACES",
         "INTERFACES_AUTO",
+        "WSD_ENABLED",
     ] {
         if !matches!(c[k].as_str(), "0" | "1") {
             return Err(format!("{k} 必须是 0 或 1").into());

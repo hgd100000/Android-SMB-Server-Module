@@ -112,6 +112,7 @@ fn reconcile(a: &App) -> Result<bool> {
         a.halt()?;
         a.start(&mut c)?;
     }
+    a.ensure_wsd(&c);
     a.card()?;
     Ok(true)
 }
@@ -316,16 +317,25 @@ pub fn run(a: &App) -> Result<()> {
             force = true;
             continue;
         }
-        if let Some(master) = children
+        let master = children
             .iter()
-            .min_by_key(|p| (p.start.parse::<u64>().unwrap_or(u64::MAX), p.pid))
-        {
-            p.push(libc::pollfd {
-                fd: master.handle.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            });
-        }
+            .min_by_key(|p| (p.start.parse::<u64>().unwrap_or(u64::MAX), p.pid));
+        p.push(libc::pollfd {
+            fd: master
+                .map(|p| p.handle.as_raw_fd())
+                .unwrap_or(-1),
+            events: libc::POLLIN,
+            revents: 0,
+        });
+        let wsd_children = a.wsd_pids()?;
+        p.push(libc::pollfd {
+            fd: wsd_children
+                .first()
+                .map(|p| p.handle.as_raw_fd())
+                .unwrap_or(-1),
+            events: libc::POLLIN,
+            revents: 0,
+        });
         let remaining = |deadline: Instant| -> i32 {
             deadline
                 .saturating_duration_since(Instant::now())
@@ -369,6 +379,10 @@ pub fn run(a: &App) -> Result<()> {
             } else {
                 force = true;
             }
+        }
+        if !wsd_children.is_empty() && p.get(5).is_some_and(|p| p.revents != 0) {
+            a.log("WSD 已退出，等待协调重启");
+            force = true;
         }
         if p[0].revents != 0 || p[1].revents != 0 {
             // One bounded coalescing window per burst. It cannot be extended by event storms.

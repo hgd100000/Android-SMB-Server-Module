@@ -176,12 +176,21 @@
             </div>
             <div class="grid2">
                 <div class="field">
-                    <label>NetBIOS</label>
+                    <label data-i18n="netbiosName">NetBIOS / WSD 名称</label>
                     <input class="input" id="conf-NETBIOS_NAME" placeholder="ANDROIDSMB">
                 </div>
                 <div class="field">
                     <label>Workgroup</label>
                     <input class="input" id="conf-WORKGROUP" placeholder="WORKGROUP">
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-main">
+                    <div>
+                        <div class="setting-title" data-i18n="wsdDiscovery">Windows 网络发现（WSD）</div>
+                        <div class="setting-sub" data-i18n="wsdDiscoveryDesc">允许 Windows 10/11 在“网络”中发现此设备；使用多播，不会启用 NetBIOS 或 SMB1。</div>
+                    </div>
+                    <label class="toggle"><input type="checkbox" id="conf-WSD_ENABLED"><span class="slider"></span></label>
                 </div>
             </div>
             <div class="small" data-i18n="protocolHint">账号密码模式建议使用 SMB2_02～SMB3_11；旧客户端不兼容时可降低最高协议。</div>

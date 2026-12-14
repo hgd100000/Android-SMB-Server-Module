@@ -94,6 +94,69 @@ impl App {
     fn pids(&self) -> Result<Vec<os::Process>> {
         os::processes(&[self.bin("smbd")])
     }
+    fn wsd_pids(&self) -> Result<Vec<os::Process>> {
+        os::processes(&[self.bin("wsdd2")])
+    }
+    fn ensure_wsd(&self, c: &Config) {
+        if c["WSD_ENABLED"] != "1" {
+            return;
+        }
+        if let Err(error) = self.start_wsd(c) {
+            self.log(&format!("WSD 启动失败：{error}"));
+        }
+    }
+    fn start_wsd(&self, c: &Config) -> Result<()> {
+        if c["WSD_ENABLED"] != "1" || !self.wsd_pids()?.is_empty() {
+            return Ok(());
+        }
+        let binary = self.bin("wsdd2");
+        if !binary.is_file() {
+            return Err("缺少 bin/wsdd2".into());
+        }
+        let network = os::network()?;
+        let (iface, _) = network
+            .first()
+            .ok_or("没有可绑定的可信任局域网")?;
+        let stdout = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.rt.join("log/wsdd2.stdout.log"))?;
+        let stderr = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.rt.join("log/wsdd2.stderr.log"))?;
+        let mut command = Command::new(&binary);
+        command
+            .args(["-d", "-4", "-i"])
+            .arg(iface)
+            .arg("-H")
+            .arg(&c["NETBIOS_NAME"])
+            .arg("-N")
+            .arg(&c["NETBIOS_NAME"])
+            .arg("-G")
+            .arg(&c["WORKGROUP"])
+            .stdout(stdout)
+            .stderr(stderr);
+        let mut child = command.spawn()?;
+        let status = child.wait()?;
+        if !status.success() {
+            return Err(format!("wsdd2 父进程退出：{status}").into());
+        }
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            if let Some(process) = self.wsd_pids()?.first() {
+                self.log(&format!(
+                    "WSD 已启动 pid={} iface={iface}",
+                    process.pid
+                ));
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err("wsdd2 未启动".into());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
     fn password(&self) -> bool {
         fs::read_to_string(self.rt.join("private/smbpasswd"))
             .unwrap_or_default()
@@ -216,6 +279,7 @@ impl App {
             "rpcd_classic",
             "rpcd_lsad",
             "rpcd_winreg",
+            "wsdd2",
         ];
         let ps = os::processes(&names.iter().map(|s| self.bin(s)).collect::<Vec<_>>())?;
         for process in &ps {
@@ -345,6 +409,8 @@ impl App {
             "trustedLanInterfaces": os::key(&n),
             "lanGuard": true,
             "networkWatchMode": "rust-rtnetlink-inotify-pidfd",
+            "wsdEnabled": c["WSD_ENABLED"],
+            "wsdRunning": !self.wsd_pids()?.is_empty(),
             "changeNotify": true,
             "kernelChangeNotify": true,
             "smb3DirectoryLeases": false,
@@ -500,13 +566,17 @@ impl App {
         self.prepare_logs()?;
         self.detach_current();
         use std::os::unix::fs::PermissionsExt;
-        for name in [
+        let mut required = vec![
             "smbd",
             "samba-dcerpcd",
             "rpcd_classic",
             "rpcd_lsad",
             "rpcd_winreg",
-        ] {
+        ];
+        if c["WSD_ENABLED"] == "1" {
+            required.push("wsdd2");
+        }
+        for name in required {
             let m = fs::metadata(self.bin(name))?;
             if !m.is_file() || m.permissions().mode() & 0o111 == 0 {
                 return Err(format!("服务组件缺少可执行权限：{name}").into());
@@ -524,6 +594,7 @@ impl App {
             return Ok(());
         }
         if self.ready(c)? {
+            self.ensure_wsd(c);
             return Ok(());
         }
         self.halt()?;
@@ -580,6 +651,7 @@ impl App {
             os::drain(&events);
         }
         self.detach_servers()?;
+        self.ensure_wsd(c);
         c.insert("ENABLED".into(), "1".into());
         config::save(&self.cfg(), c)?;
         for f in ["pending_auth_start"] {

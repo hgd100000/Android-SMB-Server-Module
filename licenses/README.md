@@ -7,6 +7,7 @@
 - `third-party/gmp/`：GMP 6.3.0 许可证。
 - `third-party/nettle/`：Nettle 3.10.2 许可证。
 - `third-party/parse-yapp/`：Parse::Yapp 1.21 的 COPYRIGHT 说明。
+- `third-party/wsdd2/`：wsdd2 的 GPL-3.0-only 许可证。
 
 Rust 依赖的许可证文件保留在 `native/smbctl/vendor/<crate>/`；项目根许可证为 `../LICENSE`。
 

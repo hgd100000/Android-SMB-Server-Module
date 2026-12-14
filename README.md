@@ -66,6 +66,7 @@
 - 支持 Guest 匿名模式与账号密码模式。
 - 密码只保存 NT Hash，不将明文写入 `config.conf`。
 - 支持自定义端口、NetBIOS 名称与 Workgroup。
+- 内置 `wsdd2`，支持 Windows 10/11 通过 WSD 在局域网“网络”中发现本设备。
 - 支持设置 SMB2/SMB3 最低与最高协议。
 - LAN Guard：只在可信局域网接口上启动服务。
 - 原生 rtnetlink、inotify、pidfd 事件监听，不使用周期轮询。
@@ -188,6 +189,7 @@ EXTRA_INTERFACES=
 PORT=445
 NETBIOS_NAME=ANDROIDSMB
 WORKGROUP=WORKGROUP
+WSD_ENABLED=1
 AUTH_MODE=guest
 SMB_USERNAME=speedbackup
 SHARE_COUNT=1
@@ -268,14 +270,24 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 | 自动加入当前 IPv4 | 从可信 LAN 接口读取 IPv4／CIDR |
 | 只绑定指定接口 | 将 `smbd` 限制在生成的 interfaces 列表 |
 | 额外 interfaces／CIDR | 指定当前可信 LAN 的接口名称或手机地址；使用内核回报的实际 CIDR，忽略不存在的地址 |
-| NetBIOS | Samba NetBIOS 名称 |
+| NetBIOS / WSD 名称 | Samba NetBIOS 名称，同时作为 WSD 发现显示名称 |
 | Workgroup | SMB Workgroup 名称 |
+| Windows 网络发现（WSD） | 启用 wsdd2，使 Windows 10/11 能在“网络”中发现设备；不启用 NetBIOS 或 SMB1 |
 
 不接受 `0.0.0.0/0` 作为额外绑定；填入手机地址但掩码不匹配时，会使用当前实际掩码。没有可绑定的可信局域网时，不会只靠短暂出现的 PID 回报启动成功。
 
 `interfaces` 列表始终包含 `127.0.0.1/8`（loopback），用于保留本机 SMB 访问。当前实现中，`BIND_INTERFACES=1` 或 `AUTO_START=1` 时会生成 `bind interfaces only = yes`；两者都为 `0` 时 Samba 改为监听全部接口，此时 loopback 仍会被监听。
 
 WebUI 设置会实时保存。服务运行中修改共享、共享名称或路径时，会触发重启；其他需要重启的设置也会自动应用。通知总开关只影响通知，不会触发 SMB 重启。
+
+## Windows 网络发现（WSD）
+
+Windows 10/11 资源管理器“网络”视图使用 WS-Discovery，不依赖本模块此前关闭的 NetBIOS。本版内置 `wsdd2`，并在 WebUI 的“协议与接口”中提供 `WSD_ENABLED` 开关（默认开启）。
+
+- WSD 使用 `NETBIOS_NAME` 作为显示名称、`WORKGROUP` 作为组名；不会改变 `disable netbios = yes`，也不会启用 SMB1。
+- WSD 使用 UDP/TCP 3702；同时提供 LLMNR（UDP/TCP 5355）。服务只绑定当前首个可信局域网接口。
+- Windows 端需要开启网络发现，并使用专用网络配置；手机和 Windows 客户端必须在同一子网。
+- 部分 Android ROM 或省电模式会过滤 Wi‑Fi 多播，导致发现不稳定；如无法发现，可直接使用 `\\<手机IP>\InternalStorage`，或暂时关闭再启用 WSD 开关。
 
 ## Windows 目录刷新
 
@@ -478,6 +490,12 @@ python scripts/package_module.py
 ```
 
 `native/build.ps1` 会使用 NDK r30 的 `clang.exe` 链接 `aarch64-linux-android`，Cargo 依赖来自仓库内 `vendor/`，构建时需要 `--offline --locked`。生成的 `smbctl` 会复制到 `bin/smbctl`。
+
+WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构建：
+
+```powershell
+./native/wsdd2/build.ps1 -Ndk C:/path/to/android-ndk-r30
+```
 
 本版重新编译范围包含 Rust 管理核心 `native/smbctl` 和通知发送 Dex `native/notify`（渠道文案更新）；模块入口脚本、WebUI、模块元数据也同步更新。`bin/` 下的五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
 
