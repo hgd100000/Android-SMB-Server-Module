@@ -501,9 +501,11 @@ python scripts/package_module.py
 
 Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；仓库内的 `build/` 保留上游构建脚本和资料，但当前发布包中的 Samba ELF 是复用的预编译产物，不保证与仓库内所有构建资料一一对应。
 
-## 许可
+## 许可与第三方组件
 
-本项目使用 GPL-3.0-or-later，见 [LICENSE](LICENSE)。Samba 使用 GPLv3-or-later／LGPLv3-or-later，具体适用条款以各组件为准。分发编译后的 Samba 二进制时，应一并提供其对应源码、修改内容和构建方式；第三方依赖按其各自许可分发。
+本项目基于 GPLv3 的原上游项目。除第三方组件和文件内另有许可声明外，项目代码按 GPLv3 提供，见 [LICENSE](LICENSE)；上游 `native/smbctl/Cargo.toml` 保留 `GPL-3.0-or-later` 声明。Samba 使用 GPLv3-or-later／LGPLv3-or-later，具体适用条款以各组件为准。
+
+分发编译后的 Samba 二进制时，应一并提供其对应源码、修改内容和构建方式。第三方组件、许可证和源码位置见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [licenses/README.md](licenses/README.md)。源码仓库：https://github.com/hgd100000/Android-SMB-Server-For-KernelSU。
 
 ## 问题反馈
 

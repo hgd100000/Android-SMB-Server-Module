@@ -6,10 +6,15 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 files = [root / name for name in (
     'module.prop', 'action.sh', 'control.sh', 'customize.sh', 'diagnose.sh',
-    'network_watch.sh', 'notify.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE'
+    'network_watch.sh', 'notify.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE',
+    'THIRD_PARTY_NOTICES.md'
 )]
-for folder in ('bin', 'META-INF', 'webroot', 'docs'):
+for folder in ('bin', 'META-INF', 'webroot', 'docs', 'licenses'):
     files.extend(p for p in (root / folder).rglob('*') if p.is_file())
+files.extend(
+    p for p in (root / 'native' / 'smbctl' / 'vendor').rglob('*')
+    if p.is_file() and p.name.upper().startswith(('LICENSE', 'COPYING', 'UNLICENSE'))
+)
 files.sort()
 hashes = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' +
                  p.relative_to(root).as_posix() + '\n' for p in files)
