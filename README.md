@@ -27,6 +27,7 @@
 - 修复安装和热更新时 `bin/wsdd2` 未设置可执行权限，导致服务启动检查失败的问题。
 - 卸载改为清理全部模块数据（含配置、密码哈希、Samba 运行时与日志），并清除模块通知/通知频道。
 - 修正 WebUI 中“强制停止 smbd”的不准确文案；补充 Wi‑Fi 多播锁对系统设置和耗电影响的说明。
+- 清理旧版停用的 `notify.sh`、被注释掉的旧启动/监听逻辑及失效注释；打包不再包含该脚本，运行时通知仍由 `smbctl` 直接调用 Dex。
 - 补齐第三方组件通知、许可证文件和源码说明；仓库级许可以 GPLv3 表述。
 - 项目/GitHub 仓库改为 `Android-SMB-Server-Module`；后续 ZIP 使用 `SMB-Server-V{版本}.zip` 命名。
 
@@ -486,7 +487,6 @@ control.sh                        Rust 命令行兼容入口
 customize.sh                     安装及热更新流程
 service.sh                       开机 boot 入口
 network_watch.sh                 Rust 监听器兼容入口
-notify.sh                        旧通知入口（已停用；运行时通知由 smbctl 直接调用 Dex）
 diagnose.sh                      一键诊断
 uninstall.sh                     卸载清理
 module.prop                      模块信息
@@ -527,13 +527,10 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 
 本版重新编译范围包含 Rust 管理核心 `native/smbctl`、通知发送 Dex `native/notify`、WSD 发现组件 `native/wsdd2`、原生多播锁辅助 `native/wsdlock` 及其 Java 回退 Dex；模块入口脚本、WebUI、模块元数据也同步更新。`bin/` 下的五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
 
-通知 Dex 使用便携 JDK 17 与便携 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio，也不写入系统环境变量：
+便携工具链统一放在共享的 `DSH-Tools` 目录（本机为 `D:\ETC\DSHWork\DSH-Tools`，用户级 `DSH_TOOLS` 指向该目录）。通知 Dex 使用该目录中的 JDK 17 与 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio：
 
 ```powershell
-$root = 'C:\path\to\SMBServer'
-$env:JAVA_HOME = "$root\tools\jdk"
-$env:ANDROID_HOME = "$root\tools\android-sdk"
-$env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:PATH"
+. "$env:DSH_TOOLS\env.ps1"
 ./native/notify/build.ps1 -Sdk $env:ANDROID_HOME
 ./native/wsdlock/build.ps1 -Sdk $env:ANDROID_HOME
 ```

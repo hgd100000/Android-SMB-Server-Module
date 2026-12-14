@@ -11,6 +11,7 @@
 - 卸载清理改为停止服务/监听器后删除整个 `/data/adb/smbdwebui`（含配置、密码哈希、passdb、日志与运行时数据），并清除模块通知/通知频道；重新安装从默认配置开始。
 - WebUI 的“强制停止 smbd”改为“停止全部相关服务”，明确其与主停止流程都会停止 `smbd`、RPC、WSD 发现、多播锁和监听器；WSD 文案说明多播锁不修改系统 Wi‑Fi/网络设置且停止后释放，但可能略增唤醒耗电。
 - 停止流程清理 Samba 已退出 worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件，避免多次启停后持续累积。
+- 清理已停用的 `notify.sh`、注释掉的旧启动/监听逻辑及失效代码注释；模块包不再包含该脚本，通知仍由 `smbctl` 直接调用 Dex。
 - WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”；保留内部兼容键 `NETBIOS_NAME`，不启用 NetBIOS 功能。
 - 项目/GitHub 仓库更名为 `Android-SMB-Server-Module`；后续 ZIP 文件使用 `SMB-Server-V{版本}.zip` 命名。
 - 修复安装/热更新时 `bin/wsdd2` 未设置可执行权限，导致 `smbctl` 启动检查失败的问题。

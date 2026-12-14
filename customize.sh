@@ -34,7 +34,7 @@ fi
 log_install INFO EXTRACT "开始解压模块文件"
 ui_print "- 正在解压模块文件"
 unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2
-unzip -o "$ZIPFILE" 'service.sh' 'network_watch.sh' 'notify.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'README.md' 'sha256sum.txt' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" 'service.sh' 'network_watch.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'README.md' 'sha256sum.txt' -d "$MODPATH" >&2
 mkdir -p "$MODPATH/bin" "$MODPATH/webroot"
 unzip -o "$ZIPFILE" 'bin/*' 'webroot/*' -d "$MODPATH" >&2
 touch "$MODPATH/skip_mount"
@@ -110,7 +110,6 @@ fi
 
 # 恢复更新前的自启动开关；旧版恢复 ENABLED 的自动启动逻辑已停用：
 sed -i "s/^AUTO_START=.*/AUTO_START=$OLD_AUTO_START/" "$CFG" 2>/dev/null
-# sed -i "s/^ENABLED=.*/ENABLED=$OLD_ENABLED/" "$CFG" 2>/dev/null
 
 log_install INFO PERMISSION "设置暂存权限"
 ui_print "- 正在设置暂存模块权限"
@@ -127,7 +126,6 @@ set_perm "$MODPATH/control.sh" 0 0 0755
 set_perm "$MODPATH/action.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/network_watch.sh" 0 0 0755
-set_perm "$MODPATH/notify.sh" 0 0 0755
 set_perm "$MODPATH/diagnose.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755
 
@@ -157,7 +155,6 @@ set_perm "$LIVE_MODPATH/bin/rpcd_winreg" 0 0 0755
   set_perm "$LIVE_MODPATH/action.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/service.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/network_watch.sh" 0 0 0755
-  set_perm "$LIVE_MODPATH/notify.sh" 0 0 0755
   [ -f "$LIVE_MODPATH/bin/smbnotify.dex" ] && set_perm "$LIVE_MODPATH/bin/smbnotify.dex" 0 0 0644
   set_perm "$LIVE_MODPATH/diagnose.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/uninstall.sh" 0 0 0755
@@ -169,28 +166,6 @@ ACTIVE_CONTROL="$LIVE_MODPATH/control.sh"
 if [ "$MODPATH" = "$LIVE_MODPATH" ]; then
   ACTIVE_CONTROL="$MODPATH/control.sh"
 fi
-
-# 旧版安装时按以下条件自动启动或写入等待状态，现已停用：
-# if [ -x "$ACTIVE_CONTROL" ]; then
-#   if [ "$WAS_RUNNING" = "1" ] ||
-#      [ "$OLD_ENABLED" = "1" ] ||
-#      [ "$OLD_AUTO_START" = "1" ]; then
-#     LAN_KEY="$(sh "$ACTIVE_CONTROL" interface_key 2>/dev/null)"
-#     log_install INFO LAN_GATE "trusted_lan=$LAN_KEY"
-#     if [ -n "$LAN_KEY" ]; then
-#       ui_print "- Starting smbd on trusted LAN"
-#       sh "$ACTIVE_CONTROL" start >/dev/null 2>&1 || ui_print "! Immediate start failed; check WebUI log"
-#     else
-#       ui_print "- No trusted LAN; waiting for Wi-Fi/Ethernet"
-#       mkdir -p "$DATA_DIR/runtime" 2>/dev/null
-#       touch "$DATA_DIR/runtime/waiting_network" 2>/dev/null
-#       sed -i 's/^ENABLED=.*/ENABLED=1/' "$CFG" 2>/dev/null
-#       sh "$ACTIVE_CONTROL" refresh_card >/dev/null 2>&1
-#     fi
-#   else
-#     sh "$ACTIVE_CONTROL" refresh_card >/dev/null 2>&1
-#   fi
-# fi
 
 if [ -x "$ACTIVE_CONTROL" ]; then
   if [ "$WAS_RUNNING" = "1" ]; then
@@ -224,18 +199,6 @@ fi
 rm -rf "$ACTIVE_MODDIR/logs" 2>/dev/null
 ln -s "$DATA_DIR/runtime/log" "$ACTIVE_MODDIR/logs" 2>/dev/null
 log_install INFO LOG_LINK "建立日志链接 logs -> $DATA_DIR/runtime/log"
-
-# 旧版在安装结束时无条件启动 watcher，现已停用；监听器由原生 start/boot 按需拉起：
-# if [ -x "$ACTIVE_MODDIR/network_watch.sh" ] &&
-#    [ -x "$ACTIVE_MODDIR/bin/smbctl" ]; then
-#   SMBCTL_VERSION="$("$ACTIVE_MODDIR/bin/smbctl" --version 2>&1 | head -n 1)"
-#   log_install INFO WATCHER_START "启动Rust rtnetlink watcher；$SMBCTL_VERSION"
-#   ui_print "- Starting Rust network manager"
-#   sh "$ACTIVE_MODDIR/network_watch.sh" --replace >/dev/null 2>&1 &
-# else
-#   log_install ERROR WATCHER_MISSING "network_watch.sh 或 bin/smbctl 缺失"
-#   ui_print "! Rust smbctl missing; automatic LAN recovery unavailable"
-# fi
 
 rm -f "$DATA_DIR/runtime/cache/smbd_version"
 log_install INFO INSTALL_DONE "安装/热更新完成"

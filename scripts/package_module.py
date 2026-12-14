@@ -6,7 +6,7 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 files = [root / name for name in (
     'module.prop', 'action.sh', 'control.sh', 'customize.sh', 'diagnose.sh',
-    'network_watch.sh', 'notify.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE',
+    'network_watch.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE',
     'THIRD_PARTY_NOTICES.md'
 )]
 for folder in ('bin', 'META-INF', 'webroot', 'docs', 'licenses'):
