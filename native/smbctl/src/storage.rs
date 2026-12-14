@@ -1,5 +1,6 @@
 use crate::Result;
 use std::{
+    collections::BTreeSet,
     ffi::CString,
     fs,
     os::fd::{AsRawFd, FromRawFd, OwnedFd},
@@ -30,11 +31,11 @@ pub fn property(name: &str) -> String {
 pub fn wait_equals(key: &str, expected: &str, timeout: std::time::Duration) -> Result<()> {
     let name = CString::new(key)?;
     if key.is_empty() {
-        return Err("empty property name".into());
+        return Err("属性名不能为空".into());
     }
     let deadline = std::time::Instant::now()
         .checked_add(timeout)
-        .ok_or("timeout overflow")?;
+        .ok_or("超时时间溢出")?;
     loop {
         let global = unsafe { __system_property_area_serial() };
         let pi = unsafe { __system_property_find(name.as_ptr()) };
@@ -48,7 +49,7 @@ pub fn wait_equals(key: &str, expected: &str, timeout: std::time::Duration) -> R
         }
         let remaining = deadline.saturating_duration_since(std::time::Instant::now());
         if remaining.is_zero() {
-            return Err("property wait timed out".into());
+            return Err("等待系统属性超时".into());
         }
         let ts = libc::timespec {
             tv_sec: remaining.as_secs().try_into()?,
@@ -75,21 +76,35 @@ pub fn user(path: &str) -> Option<u32> {
     }
     None
 }
-pub fn directory_events(path: &str) -> Option<OwnedFd> {
-    let uid = user(path)?;
-    let roots = [
-        "/data".to_string(),
-        "/data/media".to_string(),
-        format!("/data/media/{uid}"),
-        "/data/user".to_string(),
-        format!("/data/user/{uid}"),
-    ];
+pub fn directory_events(share_paths: &[String]) -> Option<OwnedFd> {
+    let mut roots = BTreeSet::new();
+    for path in share_paths {
+        let Some(uid) = user(path) else {
+            continue;
+        };
+        for root in [
+            "/data".to_string(),
+            "/data/media".to_string(),
+            format!("/data/media/{uid}"),
+            "/data/user".to_string(),
+            format!("/data/user/{uid}"),
+        ] {
+            roots.insert(root);
+        }
+    }
+    if roots.is_empty() {
+        return None;
+    }
     let paths: Vec<_> = roots
         .iter()
         .map(std::path::Path::new)
         .filter(|p| p.is_dir())
         .collect();
-    crate::os::inotify(&paths).ok()
+    if paths.is_empty() {
+        None
+    } else {
+        crate::os::inotify(&paths).ok()
+    }
 }
 pub fn ready(path: &str) -> bool {
     let Some(uid) = user(path) else {
@@ -120,62 +135,72 @@ pub fn ready(path: &str) -> bool {
 // This thread lives exactly as long as the watcher process; it has no timer.
 pub struct Events {
     pub fd: Arc<OwnedFd>,
-    key: String,
+    keys: BTreeSet<String>,
 }
 impl Events {
-    fn key_for(path: &str) -> String {
-        user(path)
-            .map(|u| format!("sys.user.{u}.ce_available"))
-            .unwrap_or_default()
+    fn keys_for(paths: &[String]) -> BTreeSet<String> {
+        paths
+            .iter()
+            .filter_map(|path| user(path))
+            .map(|uid| format!("sys.user.{uid}.ce_available"))
+            .collect()
     }
-    pub fn new(path: &str) -> Result<Self> {
-        Self::for_key(Self::key_for(path))
+
+    pub fn new(paths: &[String]) -> Result<Self> {
+        Self::with_keys(Self::keys_for(paths))
     }
+
+    #[cfg(test)]
     fn for_key(key: String) -> Result<Self> {
+        let mut keys = BTreeSet::new();
+        keys.insert(key);
+        Self::with_keys(keys)
+    }
+
+    fn with_keys(keys: BTreeSet<String>) -> Result<Self> {
         let raw = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
         if raw < 0 {
             return Err(std::io::Error::last_os_error().into());
         }
         let fd = Arc::new(unsafe { OwnedFd::from_raw_fd(raw) });
-        // Non-CE shares need no property waiter at all.
-        if key.is_empty() {
-            return Ok(Self { fd, key });
-        }
-        let writer = fd.clone();
-        let selected = key.clone();
-        std::thread::Builder::new()
-            .name("smb-ce-events".into())
-            .spawn(move || {
-                let name = CString::new(selected.clone()).unwrap();
-                let mut previous: Option<String> = None;
-                loop {
-                    // Reading the global serial before find closes the property
-                    // creation race. Once present, wait only on this prop_info.
-                    let global = unsafe { __system_property_area_serial() };
-                    let pi = unsafe { __system_property_find(name.as_ptr()) };
-                    let serial = if pi.is_null() {
-                        global
-                    } else {
-                        unsafe { __system_property_serial(pi) }
-                    };
-                    let value = property(&selected);
-                    if previous.as_ref() != Some(&value) || pi.is_null() {
-                        let one = 1u64;
-                        unsafe {
-                            libc::write(writer.as_raw_fd(), (&one as *const u64).cast(), 8);
+        for selected in keys.iter().cloned() {
+            let writer = fd.clone();
+            std::thread::Builder::new()
+                .name("smb-ce-events".into())
+                .spawn(move || {
+                    let name = CString::new(selected.clone()).unwrap();
+                    let mut previous: Option<String> = None;
+                    loop {
+                        // Reading the global serial before find closes the property
+                        // creation race. Once present, wait only on this prop_info.
+                        let global = unsafe { __system_property_area_serial() };
+                        let pi = unsafe { __system_property_find(name.as_ptr()) };
+                        let serial = if pi.is_null() {
+                            global
+                        } else {
+                            unsafe { __system_property_serial(pi) }
+                        };
+                        let value = property(&selected);
+                        if previous.as_ref() != Some(&value) || pi.is_null() {
+                            let one = 1u64;
+                            unsafe {
+                                libc::write(writer.as_raw_fd(), (&one as *const u64).cast(), 8);
+                            }
+                            previous = Some(value);
                         }
-                        previous = Some(value);
+                        let mut next = serial;
+                        unsafe {
+                            __system_property_wait(pi, serial, &mut next, std::ptr::null());
+                        }
                     }
-                    let mut next = serial;
-                    unsafe {
-                        __system_property_wait(pi, serial, &mut next, std::ptr::null());
-                    }
-                }
-            })?;
-        Ok(Self { fd, key })
+                })?;
+        }
+        // Non-CE shares need no property waiter thread at all.
+        Ok(Self { fd, keys })
     }
-    pub fn matches(&self, path: &str) -> bool {
-        self.key == Self::key_for(path)
+
+    pub fn matches(&self, paths: &[String]) -> bool {
+        self.keys == Self::keys_for(paths)
     }
     pub fn drain(&self) {
         let mut n = 0u64;
@@ -231,7 +256,7 @@ mod tests {
             p[0].revents, 0,
             "unrelated property must not signal watcher"
         );
-        assert!(events.matches("/data/local/tmp") == false);
+        assert!(!events.matches(&["/data/local/tmp".to_string()]));
         Command::new("/system/bin/setprop")
             .args([&other, ""])
             .status()

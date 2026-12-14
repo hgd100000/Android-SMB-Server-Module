@@ -9,7 +9,7 @@ pub fn nt_hash(hex: &str) -> Result<String> {
         || hex.len() & 1 != 0
         || !hex.bytes().all(|b| b.is_ascii_hexdigit())
     {
-        return Err("invalid password hex".into());
+        return Err("密码十六进制格式无效".into());
     }
     let bytes: Vec<u8> = hex
         .as_bytes()
@@ -25,9 +25,9 @@ pub fn nt_hash(hex: &str) -> Result<String> {
             digit(p[0]) * 16 + digit(p[1])
         })
         .collect();
-    let password = std::str::from_utf8(&bytes).map_err(|_| "password is not valid UTF-8")?;
+    let password = std::str::from_utf8(&bytes).map_err(|_| "密码不是有效的 UTF-8")?;
     if password.contains('\0') {
-        return Err("NUL in password is unsupported".into());
+        return Err("密码中不支持 NUL 字符".into());
     }
     let utf16: Vec<u8> = password.encode_utf16().flat_map(u16::to_le_bytes).collect();
     Ok(format!("{:X}", Md4::digest(&utf16)))

@@ -287,7 +287,7 @@ input:checked + .slider:before { transform: translateX(20px); }
 
 .ok { color: var(--ac); }
 
-/* MD3 圓角與 OLED 全黑表面 */
+/* MD3 圆角与 OLED 全黑表面 */
 .btn-secondary {
     border: 1px solid var(--bdr);
 }
@@ -332,5 +332,47 @@ input:checked + .slider:before { transform: translateX(20px); }
 :root[data-theme="oled"] .tab-btn-row,
 :root[data-theme="oled"] .btn-secondary,
 :root[data-theme="oled"] .toast {
+    border-color: #282828;
+}
+
+/* 多共享配置与状态列表 */
+.share-status-list { margin-top: 4px; }
+.share-status-item,
+.share-edit-item {
+    border: 1px solid var(--bdr);
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: var(--bg);
+}
+.share-status-item:last-child,
+.share-edit-item:last-child { margin-bottom: 0; }
+.share-status-head,
+.share-edit-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.share-edit-head .setting-title { margin-bottom: 0; }
+.share-edit-head .btn {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+.share-edit-item .field { margin-bottom: 8px; }
+.share-edit-item .setting-row {
+    padding: 8px 0 0;
+    border-bottom: none;
+}
+.share-status-item .kv { margin: 3px 0; }
+.share-status-item .mono {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+:root[data-theme="oled"] .share-status-item,
+:root[data-theme="oled"] .share-edit-item {
+    background: #000000;
     border-color: #282828;
 }

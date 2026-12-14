@@ -4,7 +4,7 @@ Adapted from YAWAsau Mount `dex_notify/app/src/main/java/com/xayah/dex/Notificat
 
 Reference source SHA256: 65549cc70bbf1e1f63516779a4b151ff4a44039d3044eac0d7422764650efcec.
 
-The package-UID channel registration follows the newer backup script's `NotificationUtil.sendNotifyEvent`; Android's system context belongs to android/1000 even when launched by root/0. SMB uses its own channel/tag/id and folder/network icon, avoiding collisions with Mount notifications.
+The package-UID channel registration follows the newer backup script's `NotificationUtil.sendNotifyEvent`; Android's system context belongs to android/1000 even when launched by root/0. SMB uses its own channel/tag/id and folder/network icon, avoiding collisions with Mount notifications. The channel name is `SMB Server` and its description is `SMB Server start/stop and network status`; the fallback notification title is also `SMB Server`.
 
 Missing service, shutdown in progress, and Binder death yield `SMB_NOTIFY_SKIPPED`; unexpected exceptions retain stderr and a nonzero status. No sleep, retry, or polling. Failure-race tests inject a Backend in NotifyTest without stopping real Android services.
 

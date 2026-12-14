@@ -12,7 +12,7 @@ pub fn boot_id() -> Result<String> {
         .trim()
         .to_string();
     if id.is_empty() || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
-        return Err("invalid kernel boot_id".into());
+        return Err("内核 boot_id 无效".into());
     }
     Ok(id)
 }
@@ -71,9 +71,7 @@ pub fn prepare(rt: &Path, boot: &str) -> Result<bool> {
     for path in [&log, &history] {
         if let Ok(meta) = fs::symlink_metadata(path) {
             if !meta.is_dir() || meta.is_symlink() {
-                return Err(
-                    format!("log directory must be a real directory: {}", path.display()).into(),
-                );
+                return Err(format!("日志目录必须是真实目录：{}", path.display()).into());
             }
         }
     }

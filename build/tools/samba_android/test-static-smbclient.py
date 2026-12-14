@@ -223,7 +223,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--serial', default='50f5b2d8')
     parser.add_argument('--adb', default=r'C:\platform-tools\adb.exe')
-    parser.add_argument('--module-share', default='SpeedBackup')
+    parser.add_argument('--module-share', default='InternalStorage')
     parser.add_argument('--server', type=Path)
     parser.add_argument('--binary', type=Path)
     args = parser.parse_args()

@@ -99,8 +99,8 @@ public final class SmbNotifyUtil {
                     Context context = (Context) threadClass.getMethod("getSystemContext").invoke(thread);
                     NotificationManager manager = context.getSystemService(NotificationManager.class);
                     if (manager == null) throw new NullPointerException("notification manager unavailable");
-                    NotificationChannel channel = new NotificationChannel(CHANNEL, "SMB 伺服器", NotificationManager.IMPORTANCE_DEFAULT);
-                    channel.setDescription("SMB 啟停與區域網路狀態");
+                    NotificationChannel channel = new NotificationChannel(CHANNEL, "SMB Server", NotificationManager.IMPORTANCE_DEFAULT);
+                    channel.setDescription("SMB Server start/stop and network status");
                     // Retain Mount's system-context notification path, with the backup
                     // script's package-UID channel registration correction:
                     // root calls as UID 0, but the system context belongs to android/1000.
@@ -119,7 +119,7 @@ public final class SmbNotifyUtil {
                     Notification notification = new Notification.Builder(context, CHANNEL)
                         .setSmallIcon(buildSmbIcon())
                         .setColor(0xFF2D8CFF)
-                        .setContentTitle(fields.getOrDefault("TITLE", "SMB 伺服器"))
+                        .setContentTitle(fields.getOrDefault("TITLE", "SMB Server"))
                         .setContentText(fields.getOrDefault("TEXT", ""))
                         .setStyle(new Notification.BigTextStyle().bigText(fields.getOrDefault("BIGTEXT", fields.getOrDefault("TEXT", ""))))
                         .setOnlyAlertOnce(true).setAutoCancel(true).setShowWhen(true).build();

@@ -14,6 +14,33 @@ use std::{
     time::{Duration, Instant},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+fn render_template(template: &str, values: &[(&str, String)]) -> Result<String> {
+    let mut out = String::new();
+    let mut chars = template.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '$' {
+            out.push(ch);
+            continue;
+        }
+        let mut key = String::new();
+        while chars
+            .peek()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
+        {
+            key.push(chars.next().unwrap());
+        }
+        out.push_str(
+            &values
+                .iter()
+                .find(|(k, _)| *k == key)
+                .ok_or_else(|| format!("模板缺少占位符 {key}"))?
+                .1,
+        );
+    }
+    Ok(out)
+}
+
 struct App {
     module: PathBuf,
     data: PathBuf,
@@ -23,9 +50,9 @@ impl App {
     fn new() -> Result<Self> {
         let module = std::env::current_exe()?
             .parent()
-            .ok_or("bin parent")?
+            .ok_or("无法确定模块的 bin 目录")?
             .parent()
-            .ok_or("module parent")?
+            .ok_or("无法确定模块目录")?
             .to_path_buf();
         let data = std::env::var_os("SMBDWEBUI_DATA")
             .map(PathBuf::from)
@@ -91,16 +118,73 @@ impl App {
             );
         }
     }
-    fn notify(&self, kind: &str, msg: &str) {
-        let _ = Command::new("/system/bin/sh")
-            .arg(self.module.join("notify.sh"))
-            .args(["event", kind, "SMB 伺服器", msg, msg])
+    fn notify_state(&self, c: &Config, running: bool) {
+        if c["NOTIFY_ENABLED"] != "1" {
+            return;
+        }
+        let dex = self.bin("smbnotify.dex");
+        if !dex.is_file() {
+            self.log("通知 Dex 缺失，跳过通知");
+            return;
+        }
+        let text = if running { "正在运行" } else { "已停止" };
+        let payload = format!(
+            "TYPE|state\nTITLE|SMB Server\nTEXT|{text}\nBIGTEXT|{text}\nEND\n"
+        );
+        let mut command = Command::new("/system/bin/app_process");
+        command
+            .arg("/system/bin")
+            .arg("com.yawasau.smbnotify.SmbNotifyUtil")
+            .args(["notify", "--stdin"])
+            .env("CLASSPATH", &dex)
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+            .stderr(Stdio::null());
+        os::setsid(&mut command);
+        let mut child = match command.spawn() {
+            Ok(child) => child,
+            Err(e) => {
+                self.log(&format!("通知发送失败：{e}"));
+                return;
+            }
+        };
+        let pid = child.id() as i32;
+        if os::detach_pid(pid).is_empty() {
+            self.log(&format!("cgroup 迁移失败：通知进程 pid={pid}"));
+        }
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(payload.as_bytes());
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    if status.success() {
+                        self.log(&format!("通知已发送：SMB Server {text}"));
+                    } else {
+                        self.log(&format!("通知发送失败：SMB Server {text}，{status}"));
+                    }
+                    break;
+                }
+                Ok(None) => {
+                    if Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        self.log(&format!("通知发送超时，已回收：SMB Server {text}"));
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(e) => {
+                    self.log(&format!("等待通知进程失败：{e}"));
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break;
+                }
+            }
+        }
     }
-    fn effective(&self, c: &Config) -> String {
-        let s = &c["SHARE_PATH"];
+    fn effective_path(&self, s: &str) -> String {
         for prefix in ["/sdcard", "/storage/emulated/0"] {
             if s == prefix || s.starts_with(&format!("{prefix}/")) {
                 let p = format!("/data/media/0{}", &s[prefix.len()..]);
@@ -109,7 +193,37 @@ impl App {
                 }
             }
         }
-        s.clone()
+        s.to_string()
+    }
+    fn share_paths(&self, c: &Config) -> Result<Vec<String>> {
+        Ok(config::shares(c)?
+            .into_iter()
+            .map(|share| share.path)
+            .collect())
+    }
+    fn shares_ready(&self, c: &Config) -> Result<bool> {
+        Ok(config::shares(c)?.iter().all(|share| storage::ready(&share.path)))
+    }
+    fn detach_current(&self) {
+        if os::detach_self().is_empty() {
+            self.log("cgroup 迁移失败：当前 smbctl 进程");
+        }
+    }
+    fn detach_servers(&self) -> Result<()> {
+        let names = [
+            "smbd",
+            "samba-dcerpcd",
+            "rpcd_classic",
+            "rpcd_lsad",
+            "rpcd_winreg",
+        ];
+        let ps = os::processes(&names.iter().map(|s| self.bin(s)).collect::<Vec<_>>())?;
+        for process in &ps {
+            if os::detach_pid(process.pid).is_empty() {
+                self.log(&format!("cgroup 迁移失败：pid={}", process.pid));
+            }
+        }
+        Ok(())
     }
     fn ready_with(&self, c: &Config, n: &[(String, String)], ps: &[os::Process]) -> bool {
         if ps.is_empty() {
@@ -171,30 +285,74 @@ impl App {
     }
     fn status(&self) -> Result<serde_json::Value> {
         let c = self.load()?;
+        let share_list = config::shares(&c)?;
+        let first = share_list.first().ok_or("配置中没有共享")?;
         let n = os::network()?;
         let ps = self.pids()?;
         let running = self.ready_with(&c, &n, &ps);
-        let waiting_storage = c["ENABLED"] == "1" && !storage::ready(&c["SHARE_PATH"]);
-        let waiting = self.rt.join("waiting_network").exists() && c["ENABLED"] == "1";
-        let addresses = n
-            .iter()
-            .map(|(_, a)| {
-                format!(
-                    "smb://{}/{}/",
-                    a.split('/').next().unwrap_or(""),
-                    c["SHARE_NAME"]
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(" ");
+        let waiting_storage = c["ENABLED"] == "1" && !self.shares_ready(&c)?;
+        let share_addresses = |name: &str| {
+            n.iter()
+                .map(|(_, a)| {
+                    format!("smb://{}/{}/", a.split('/').next().unwrap_or(""), name)
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
         let mode = if c["AUTH_MODE"] == "guest" {
             "Guest / 匿名".into()
         } else {
-            format!("帳號密碼 ({})", c["SMB_USERNAME"])
+            format!("账号密码 ({})", c["SMB_USERNAME"])
         };
-        Ok(
-            serde_json::json!({"running":running,"processRunning":!ps.is_empty(),"waitingNetwork":waiting,"waitingStorage":waiting_storage,"pid":ps.iter().map(|p|p.pid.to_string()).collect::<Vec<_>>().join(" "),"version":self.version("smbd"),"sharePath":c["SHARE_PATH"],"effectiveSharePath":self.effective(&c),"performanceProfile":"smb2-smb3","shareName":c["SHARE_NAME"],"readOnly":c["READ_ONLY"],"guest":c["AUTH_MODE"]=="guest","authMode":c["AUTH_MODE"],"authLabel":mode,"smbUsername":c["SMB_USERNAME"],"passwordSet":self.password(),"minProtocol":c["MIN_PROTOCOL"],"maxProtocol":c["MAX_PROTOCOL"],"effectiveMinProtocol":c["MIN_PROTOCOL"],"effectiveMaxProtocol":c["MAX_PROTOCOL"],"port":c["PORT"],"interfaces":os::interfaces(&c,&n).join(" "),"trustedLanInterfaces":os::key(&n),"lanGuard":true,"networkWatchMode":"rust-rtnetlink-inotify-pidfd","changeNotify":true,"kernelChangeNotify":true,"smb3DirectoryLeases":false,"netwatchVersion":concat!("smbctl ",env!("CARGO_PKG_VERSION")),"addresses":addresses,"configPath":self.cfg(),"confPath":self.rt.join("smb.conf")}),
-        )
+        let shares = share_list
+            .iter()
+            .map(|share| {
+                let read_only = if share.read_only { "1" } else { "0" };
+                serde_json::json!({
+                    "name": share.name.clone(),
+                    "path": share.path.clone(),
+                    "effectivePath": self.effective_path(&share.path),
+                    "readOnly": read_only,
+                    "addresses": share_addresses(&share.name)
+                })
+            })
+            .collect::<Vec<_>>();
+        let addresses = share_addresses(&first.name);
+        let first_read_only = if first.read_only { "1" } else { "0" };
+        Ok(serde_json::json!({
+            "running": running,
+            "processRunning": !ps.is_empty(),
+            "waitingStorage": waiting_storage,
+            "pid": ps.iter().map(|p| p.pid.to_string()).collect::<Vec<_>>().join(" "),
+            "version": self.version("smbd"),
+            "sharePath": first.path.clone(),
+            "effectiveSharePath": self.effective_path(&first.path),
+            "shareName": first.name.clone(),
+            "shareCount": share_list.len(),
+            "shares": shares,
+            "readOnly": first_read_only,
+            "guest": c["AUTH_MODE"]=="guest",
+            "authMode": c["AUTH_MODE"],
+            "authLabel": mode,
+            "smbUsername": c["SMB_USERNAME"],
+            "passwordSet": self.password(),
+            "minProtocol": c["MIN_PROTOCOL"],
+            "maxProtocol": c["MAX_PROTOCOL"],
+            "effectiveMinProtocol": c["MIN_PROTOCOL"],
+            "effectiveMaxProtocol": c["MAX_PROTOCOL"],
+            "port": c["PORT"],
+            "interfaces": os::interfaces(&c,&n).join(" "),
+            "trustedLanInterfaces": os::key(&n),
+            "lanGuard": true,
+            "networkWatchMode": "rust-rtnetlink-inotify-pidfd",
+            "changeNotify": true,
+            "kernelChangeNotify": true,
+            "smb3DirectoryLeases": false,
+            "netwatchVersion": concat!("smbctl ", env!("CARGO_PKG_VERSION")),
+            "addresses": addresses,
+            "configPath": self.cfg(),
+            "confPath": self.rt.join("smb.conf")
+        }))
     }
     fn card(&self) -> Result<()> {
         let s = self.status()?;
@@ -203,16 +361,14 @@ impl App {
             return Ok(());
         }
         let state = if s["running"] == true {
-            "執行中"
+            "运行中"
         } else if s["waitingStorage"] == true {
-            "等待使用者解鎖／儲存解密"
-        } else if s["waitingNetwork"] == true {
-            "等待區域網路"
+            "等待用户解锁／存储解密"
         } else {
             "已停止"
         };
         let desc = format!(
-            "description=狀態：{state}｜分享：{}｜位址：{}｜模式：{}",
+            "description=状态：{state}｜分享：{}｜地址：{}｜模式：{}",
             s["sharePath"].as_str().unwrap_or(""),
             s["addresses"].as_str().unwrap_or(""),
             s["authLabel"].as_str().unwrap_or("")
@@ -245,17 +401,22 @@ impl App {
     fn conf(&self, c: &Config) -> Result<()> {
         let iface = os::interfaces(c, &os::network()?);
         if iface.len() < 2 {
-            return Err("沒有可綁定的可信任 LAN".into());
+            return Err("没有可绑定的可信任局域网".into());
         }
         if c["AUTH_MODE"] == "user" && !self.password() {
             return Err("AUTH_PASSWORD_REQUIRED".into());
         }
         self.usermap(c)?;
+        let shares = config::shares(c)?;
         // Android's /sdcard alias may be dangling during early boot even while
         // the backing /data/media/0 directory is already available.
-        let effective_share_path = self.effective(c);
-        fs::create_dir_all(&effective_share_path)
-            .map_err(|e| format!("prepare share path {effective_share_path}: {e}"))?;
+        let mut prepared = Vec::with_capacity(shares.len());
+        for share in &shares {
+            let effective = self.effective_path(&share.path);
+            fs::create_dir_all(&effective)
+                .map_err(|e| format!("准备共享路径 {effective} 失败：{e}"))?;
+            prepared.push((share, effective));
+        }
         let values: Vec<(&str, String)> = vec![
             ("WORKGROUP", c["WORKGROUP"].clone()),
             ("NETBIOS_NAME", c["NETBIOS_NAME"].clone()),
@@ -291,44 +452,29 @@ impl App {
             ("PRIVATEDIR", self.rt.join("private").display().to_string()),
             ("PIDDIR", self.rt.join("run").display().to_string()),
             ("RUNTIME", self.rt.display().to_string()),
-            ("SHARE_NAME", c["SHARE_NAME"].clone()),
-            ("effective_share_path", effective_share_path),
-            (
-                "readonly",
-                if c["READ_ONLY"] == "1" { "yes" } else { "no" }.into(),
-            ),
-            (
-                "writable",
-                if c["READ_ONLY"] == "1" { "no" } else { "yes" }.into(),
-            ),
         ];
         // Expand template tokens once, never re-interpret dollar signs in user data.
-        let template = if c["AUTH_MODE"] == "user" {
-            include_str!("user.conf")
+        let (global_template, share_template) = if c["AUTH_MODE"] == "user" {
+            (include_str!("user.conf"), include_str!("share-user.conf"))
         } else {
-            include_str!("guest.conf")
+            (include_str!("guest.conf"), include_str!("share-guest.conf"))
         };
-        let mut out = String::new();
-        let mut chars = template.chars().peekable();
-        while let Some(ch) = chars.next() {
-            if ch != '$' {
-                out.push(ch);
-                continue;
-            }
-            let mut key = String::new();
-            while chars
-                .peek()
-                .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
-            {
-                key.push(chars.next().unwrap());
-            }
-            out.push_str(
-                &values
-                    .iter()
-                    .find(|(k, _)| *k == key)
-                    .ok_or_else(|| format!("missing template token {key}"))?
-                    .1,
-            );
+        let mut out = render_template(global_template, &values)?;
+        for (share, effective) in prepared {
+            let share_values: Vec<(&str, String)> = vec![
+                ("SHARE_NAME", share.name.clone()),
+                ("SHARE_PATH", effective),
+                (
+                    "READ_ONLY",
+                    if share.read_only { "yes" } else { "no" }.into(),
+                ),
+                (
+                    "WRITABLE",
+                    if share.read_only { "no" } else { "yes" }.into(),
+                ),
+            ];
+            out.push('\n');
+            out.push_str(&render_template(share_template, &share_values)?);
         }
         config::atomic(&self.rt.join("smb.conf"), out.as_bytes(), 0o600)?;
         config::atomic(&self.rt.join("auth_mode"), c["AUTH_MODE"].as_bytes(), 0o600)?;
@@ -344,11 +490,15 @@ impl App {
         ];
         let ps = os::processes(&names.iter().map(|s| self.bin(s)).collect::<Vec<_>>())?;
         os::terminate(&ps)?;
-        self.log("STOP completed");
+        self.log("停机完成");
         Ok(())
     }
     fn start(&self, c: &mut Config) -> Result<()> {
+        if os::network()?.is_empty() {
+            return Err("没有可绑定的可信任局域网".into());
+        }
         self.prepare_logs()?;
+        self.detach_current();
         use std::os::unix::fs::PermissionsExt;
         for name in [
             "smbd",
@@ -359,13 +509,17 @@ impl App {
         ] {
             let m = fs::metadata(self.bin(name))?;
             if !m.is_file() || m.permissions().mode() & 0o111 == 0 {
-                return Err(format!("missing executable server helper: {name}").into());
+                return Err(format!("服务组件缺少可执行权限：{name}").into());
             }
         }
-        if !storage::ready(&c["SHARE_PATH"]) {
+        if !self.shares_ready(c)? {
+            let was_running = self.pids().map(|p| !p.is_empty()).unwrap_or(false);
             self.halt()?;
             c.insert("ENABLED".into(), "1".into());
             config::save(&self.cfg(), c)?;
+            if was_running {
+                self.notify_state(c, false);
+            }
             self.card()?;
             return Ok(());
         }
@@ -383,17 +537,24 @@ impl App {
             .create(true)
             .append(true)
             .open(self.rt.join("log/smbd.stderr.log"))?;
-        let result = Command::new(self.bin("smbd"))
+        let mut command = Command::new(self.bin("smbd"));
+        command
             .arg(format!("--log-basename={}", self.rt.join("log").display()))
             .args(["-D", "-s"])
             .arg(self.rt.join("smb.conf"))
             .env("TMPDIR", self.rt.join("tmp"))
             .stdout(stdout)
-            .stderr(stderr)
-            .status()?;
+            .stderr(stderr);
+        os::setsid(&mut command);
+        let mut child = command.spawn()?;
+        let child_pid = child.id() as i32;
+        if os::detach_pid(child_pid).is_empty() {
+            self.log(&format!("cgroup 迁移失败：smbd 启动进程 pid={child_pid}"));
+        }
+        let result = child.wait()?;
         if !result.success() {
             self.halt()?;
-            return Err(format!("smbd launch failed: {result}").into());
+            return Err(format!("smbd 启动失败：{result}").into());
         }
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
@@ -402,7 +563,7 @@ impl App {
             }
             if Instant::now() >= deadline {
                 self.halt()?;
-                return Err("smbd did not own all configured listening sockets".into());
+                return Err("smbd 未持有全部配置的监听 socket".into());
             }
             let mut p = [libc::pollfd {
                 fd: events.as_raw_fd(),
@@ -418,9 +579,10 @@ impl App {
             )?;
             os::drain(&events);
         }
+        self.detach_servers()?;
         c.insert("ENABLED".into(), "1".into());
         config::save(&self.cfg(), c)?;
-        for f in ["waiting_network", "pending_auth_start"] {
+        for f in ["pending_auth_start"] {
             let _ = fs::remove_file(self.rt.join(f));
         }
         config::atomic(
@@ -433,30 +595,31 @@ impl App {
             serde_json::to_string(c)?.as_bytes(),
             0o600,
         )?;
-        self.log("START ready: owned listeners verified");
+        self.log("START 就绪：已验证监听 socket 归属");
+        self.notify_state(c, true);
         Ok(())
     }
-    fn stop(&self, c: &mut Config, suspend: bool) -> Result<()> {
+    fn stop(&self, c: &mut Config) -> Result<()> {
+        let was_running = self.pids().map(|p| !p.is_empty()).unwrap_or(false);
         self.halt()?;
-        c.insert("ENABLED".into(), if suspend { "1" } else { "0" }.into());
+        c.insert("ENABLED".into(), "0".into());
         config::save(&self.cfg(), c)?;
         let _ = fs::remove_file(self.rt.join("interface_key"));
-        if suspend {
-            config::atomic(&self.rt.join("waiting_network"), b"1", 0o600)?
-        } else {
-            for f in ["waiting_network", "pending_auth_start"] {
-                let _ = fs::remove_file(self.rt.join(f));
-            }
+        for f in ["pending_auth_start"] {
+            let _ = fs::remove_file(self.rt.join(f));
+        }
+        if was_running {
+            self.notify_state(c, false);
         }
         Ok(())
     }
     fn selfcheck(&self) -> Result<()> {
         self.load()
-            .map_err(|e| format!("configuration validation failed: {e}"))?;
+            .map_err(|e| format!("配置校验失败：{e}"))?;
         let _pid =
             os::fd(unsafe { libc::syscall(libc::SYS_pidfd_open, std::process::id(), 0) as i32 })
                 .map_err(|e| {
-                    format!("pidfd support is required (kernel/backport + root policy): {e}")
+                    format!("需要 pidfd 支持（内核/回移植及 root 策略）：{e}")
                 })?;
         if unsafe {
             libc::syscall(
@@ -469,14 +632,14 @@ impl App {
         } < 0
         {
             return Err(format!(
-                "pidfd_send_signal unavailable: {}",
+                "pidfd_send_signal 不可用：{}",
                 std::io::Error::last_os_error()
             )
             .into());
         }
-        let _net = os::netlink().map_err(|e| format!("rtnetlink check failed: {e}"))?;
+        let _net = os::netlink().map_err(|e| format!("rtnetlink 检查失败：{e}"))?;
         let _notify =
-            os::inotify(&[&self.data]).map_err(|e| format!("inotify check failed: {e}"))?;
+            os::inotify(&[&self.data]).map_err(|e| format!("inotify 检查失败：{e}"))?;
         Ok(())
     }
     fn retire_legacy(&self, module: &Path) -> Result<()> {
@@ -522,17 +685,55 @@ impl App {
     fn wait_boot(&self) -> Result<()> {
         storage::wait_equals("sys.boot_completed", "1", Duration::from_secs(120))
     }
+    fn clean_legacy_watch_lock(&self) {
+        let lock = self.rt.join("watch.lock");
+        if lock.is_dir() {
+            if let Err(e) = fs::remove_dir_all(&lock) {
+                self.log(&format!("清理旧版监听锁失败：{e}"));
+            }
+        }
+    }
+    fn ensure_watcher(&self, c: &mut Config) -> Result<()> {
+        if c["ENABLED"] != "1" {
+            return Ok(());
+        }
+        if let Err(error) = watch::ensure(self) {
+            self.log(&format!("监听器启动失败：{error}"));
+            self.stop(c)?;
+            let _ = watch::stop(self);
+            self.card()?;
+            return Err(error);
+        }
+        Ok(())
+    }
+    fn start_or_reset(&self, c: &mut Config) -> Result<()> {
+        if let Err(error) = self.start(c) {
+            self.log(&format!("启动失败，已复位：{error}"));
+            let _ = self.stop(c);
+            let _ = watch::stop(self);
+            let _ = self.card();
+            return Err(error);
+        }
+        Ok(())
+    }
     fn dispatch(&self, cmd: &str, args: &[String]) -> Result<()> {
         match cmd {
             "retire-legacy" => {
-                self.retire_legacy(Path::new(args.first().ok_or("missing old module path")?))?
+                self.retire_legacy(Path::new(args.first().ok_or("缺少旧模块路径")?))?
             }
-            "status" => println!("{}", self.status()?),
+            // Keep read-only status queries serialized with lifecycle changes.
+            // App::status() itself is called by card() while the caller already
+            // holds this lock, so the lock belongs at the command boundary.
+            "status" => {
+                let _lock = self.lock()?;
+                println!("{}", self.status()?);
+            }
             "status_text" | "diagnose" => {
+                let _lock = self.lock()?;
                 println!("{}", serde_json::to_string_pretty(&self.status()?)?)
             }
             "get_config" => {
-                let mut c = self.load()?;
+                let mut c = config::with_legacy_aliases(&self.load()?)?;
                 c.insert(
                     "PASSWORD_SET".into(),
                     if self.password() { "1" } else { "0" }.into(),
@@ -540,8 +741,9 @@ impl App {
                 println!("{}", serde_json::to_string(&c)?);
             }
             "is_running" => {
+                let _lock = self.lock()?;
                 if !self.ready(&self.load()?)? {
-                    return Err("SMB not ready".into());
+                    return Err("SMB 服务尚未就绪".into());
                 }
             }
             "interface_key" => println!("{}", os::key(&os::network()?)),
@@ -568,14 +770,24 @@ impl App {
             "watch-stop" => return watch::stop(self),
             "selfcheck" => {
                 self.selfcheck()?;
-                println!("OK pidfd/rtnetlink/inotify");
+                println!("检查通过：pidfd/rtnetlink/inotify");
             }
             "logs-prepare" => {
                 let _lock = self.lock()?;
                 self.prepare_logs()?;
-                println!("OK boot logs ready");
+                println!("启动日志已准备");
             }
             "boot" => {
+                self.clean_legacy_watch_lock();
+                let auto_start = self.load()?["AUTO_START"] == "1";
+                if !auto_start {
+                    let _lock = self.lock()?;
+                    let mut c = self.load()?;
+                    self.stop(&mut c)?;
+                    watch::stop(self)?;
+                    self.card()?;
+                    return Ok(());
+                }
                 self.selfcheck()?;
                 {
                     let _lock = self.lock()?;
@@ -584,10 +796,16 @@ impl App {
                 self.wait_boot()?;
                 let _lock = self.lock()?;
                 let mut c = self.load()?;
-                if c["AUTO_START"] == "1" {
-                    c.insert("ENABLED".into(), "1".into());
+                if c["AUTO_START"] != "1" || os::network()?.is_empty() {
+                    self.stop(&mut c)?;
+                    watch::stop(self)?;
+                    self.card()?;
+                    return Ok(());
                 }
-                config::save(&self.cfg(), &c)?;
+                self.start_or_reset(&mut c)?;
+                self.card()?;
+                self.ensure_watcher(&mut c)?;
+                return Ok(());
             }
             "refresh_card" => {
                 let _lock = self.lock()?;
@@ -598,32 +816,48 @@ impl App {
                 let _lock = self.lock()?;
                 let mut c = self.load()?;
                 match cmd {
-                    "start" => self.start(&mut c)?,
-                    "stop" => self.stop(&mut c, false)?,
-                    "suspend_network" => self.stop(&mut c, true)?,
+                    "start" => self.start_or_reset(&mut c)?,
+                    "stop" | "suspend_network" => {
+                        self.stop(&mut c)?;
+                        watch::stop(self)?;
+                    }
                     "restart" => {
                         self.halt()?;
-                        self.start(&mut c)?;
+                        watch::stop(self)?;
+                        self.start_or_reset(&mut c)?;
                     }
                     "set_config" | "save_restart" => {
+                        let notify_was = c["NOTIFY_ENABLED"].clone();
                         config::update(&mut c, args)?;
                         config::save(&self.cfg(), &c)?;
                         self.usermap(&c)?;
                         if cmd == "save_restart" {
                             if c["AUTH_MODE"] == "user" && !self.password() {
+                                let was_running =
+                                    self.pids().map(|p| !p.is_empty()).unwrap_or(false);
                                 self.halt()?;
+                                watch::stop(self)?;
                                 config::atomic(&self.rt.join("pending_auth_start"), b"1", 0o600)?;
                                 c.insert("ENABLED".into(), "1".into());
                                 config::save(&self.cfg(), &c)?;
+                                if was_running {
+                                    self.notify_state(&c, false);
+                                }
                                 println!("AUTH_PASSWORD_REQUIRED");
                             } else {
                                 self.halt()?;
-                                self.start(&mut c)?;
+                                watch::stop(self)?;
+                                self.start_or_reset(&mut c)?;
+                            }
+                        } else if notify_was == "0" && c["NOTIFY_ENABLED"] == "1" {
+                            let running = self.pids().map(|p| !p.is_empty()).unwrap_or(false);
+                            if running {
+                                self.notify_state(&c, true);
                             }
                         }
                     }
                     "set_password_hex" => {
-                        let hex = args.first().ok_or("missing password")?;
+                        let hex = args.first().ok_or("缺少密码")?;
                         let hash = password::nt_hash(hex)?;
                         let now = std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)?
@@ -635,15 +869,24 @@ impl App {
                                 || !self.pids()?.is_empty())
                         {
                             self.halt()?;
-                            self.start(&mut c)?;
+                            watch::stop(self)?;
+                            self.start_or_reset(&mut c)?;
                         }
                     }
                     _ => unreachable!(),
                 };
+                let ensure_watcher = c["ENABLED"] == "1"
+                    && matches!(
+                        cmd,
+                        "start" | "restart" | "save_restart" | "set_password_hex"
+                    );
                 self.card()?;
-                println!("OK");
+                if ensure_watcher {
+                    self.ensure_watcher(&mut c)?;
+                }
+                println!("完成");
             }
-            _ => return Err(format!("unknown command: {cmd}").into()),
+            _ => return Err(format!("未知命令：{cmd}").into()),
         }
         Ok(())
     }
@@ -658,10 +901,10 @@ fn main() {
     let result = if args.first().is_some_and(|s| s == "propwait") {
         (|| -> Result<()> {
             if args.len() != 4 && args.len() != 5 {
-                return Err("usage: smbctl propwait equals NAME VALUE [TIMEOUT_MS]".into());
+                return Err("用法：smbctl propwait equals 名称 期望值 [超时毫秒]".into());
             }
             if args[1] != "equals" {
-                return Err("expected equals".into());
+                return Err("缺少 equals 参数".into());
             }
             let timeout = args
                 .get(4)

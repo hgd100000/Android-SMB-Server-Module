@@ -6,12 +6,40 @@
     else if (typeof ap < "u" && typeof ap.exec == "function") { It = ap; }
 
     const I18N={
-      "zh-Hant":{detecting:"檢測中...",waitingLan:"等待區域網路",running:"執行中",stopped:"已停止",btnStart:"啟動服務",btnStop:"停止服務",btnRestart:"重啟 SMB 服務",tabStatus:"目前狀態",tabSettings:"基本設定",tabLogs:"查看日誌",tabTools:"維護中心",statusTitle:"SMB 分享狀態",sharePath:"分享路徑",shareName:"分享名稱",address:"連線位址",access:"讀寫權限",protocol:"SMB 協議",interfaces:"綁定介面",authMode:"認證模式",guestMode:"Guest / 匿名",appearanceTitle:"外觀",themeTitle:"主題",themeAuto:"跟隨系統",themeLight:"白色",themeDark:"黑色",themeOled:"OLED 黑",languageTitle:"語言",shareSettings:"分享設定",readOnly:"唯讀分享",readOnlyDesc:"開啟後客戶端只能讀取，不能寫入或刪除。",autoStart:"開機自動啟動",autoStartDesc:"開機後自動啟動 smbd。",protocolInterface:"協議與介面",minProtocol:"最低 SMB 協議",maxProtocol:"最高 SMB 協議",autoInterfaces:"自動加入目前 IPv4",autoInterfacesDesc:"自動偵測 Wi‑Fi / 行動網路 IP 並加入 interfaces。",bindInterfaces:"只綁定指定介面",bindInterfacesDesc:"通常建議開啟；若連線異常可關閉。",extraInterfaces:"額外 interfaces / CIDR",guestWarning:"本版固定 Guest / 匿名模式。帳密登入需要 Samba passdb，不在此版提供。",save:"保存設定",saveRestart:"保存並重啟",logsConf:"日誌 / 設定檔",readLog:"讀取日誌",viewConf:"查看 smb.conf",waiting:"等待操作...",toolsTitle:"維護中心",textStatus:"文字狀態",refreshCard:"刷新模組卡片",forceStop:"強制停止 smbd",cacheHint:"若模組卡片沒有立刻更新，返回模組列表再進入通常會刷新。",readWrite:"可讀寫",readOnlyValue:"唯讀",starting:"正在啟動...",stopping:"正在停止...",restarting:"正在重啟...",saving:"保存配置...",saveRestarting:"保存並重啟...",reading:"讀取中...",cardRefreshed:"模組卡片已刷新",parseStatusFail:"狀態解析失敗：",parseConfigFail:"設定解析失敗：",initFail:"WebUI 初始化失敗：",liveApplyTitle:"即時套用",liveApplyDesc:"所有設定會自動保存；服務執行中時，必要設定會自動重啟套用。",applying:"正在套用...",applied:"設定已套用",appliedRestarted:"設定已套用並重啟服務",applyFailed:"設定套用失敗",authPasswordRequired:"已切換帳號密碼模式，請設定密碼；完成後服務會自動啟動",authSettings:"認證設定",authGuest:"Guest / 匿名",authUser:"使用者名稱 / 密碼",username:"SMB 使用者名稱",usernameHint:"僅限英數字、點、底線與連字號，最長 32 字元。",password:"SMB 密碼",passwordPlaceholder:"輸入新密碼後離開欄位即時套用",passwordSet:"已設定（••••••••）",passwordStatusLabel:"密碼狀態",passwordMaskHint:"已設定時顯示固定遮罩；模組只保存 NT 雜湊，無法讀回原始密碼。",passwordNotSet:"尚未設定密碼",passwordEmpty:"密碼不能為空",passwordApplying:"正在設定密碼...",passwordApplied:"密碼已設定",passwordFailed:"密碼設定失敗",authHint:"帳密模式會停用 Guest，適合其他手機或 Windows 連線；密碼只保存 NT 雜湊，不寫入 config.conf。",protocolHint:"帳密模式建議使用 SMB2_02～SMB3_11；若舊客戶端不相容，可降低最高協議。"},
-      "zh-Hans":{detecting:"检测中...",waitingLan:"等待局域网",running:"运行中",stopped:"已停止",btnStart:"启动服务",btnStop:"停止服务",btnRestart:"重启 SMB 服务",tabStatus:"当前状态",tabSettings:"基本设置",tabLogs:"查看日志",tabTools:"维护中心",statusTitle:"SMB 共享状态",sharePath:"共享路径",shareName:"共享名称",address:"连接地址",access:"读写权限",protocol:"SMB 协议",interfaces:"绑定接口",authMode:"认证模式",guestMode:"Guest / 匿名",appearanceTitle:"外观",themeTitle:"主题",themeAuto:"跟随系统",themeLight:"浅色",themeDark:"深色",themeOled:"OLED 黑",languageTitle:"语言",shareSettings:"共享设置",readOnly:"只读共享",readOnlyDesc:"开启后客户端只能读取，不能写入或删除。",autoStart:"开机自动启动",autoStartDesc:"开机后自动启动 smbd。",protocolInterface:"协议与接口",minProtocol:"最低 SMB 协议",maxProtocol:"最高 SMB 协议",autoInterfaces:"自动加入当前 IPv4",autoInterfacesDesc:"自动检测 Wi‑Fi / 移动网络 IP 并加入 interfaces。",bindInterfaces:"只绑定指定接口",bindInterfacesDesc:"通常建议开启；如果连接异常可以关闭。",extraInterfaces:"额外 interfaces / CIDR",guestWarning:"本版固定 Guest / 匿名模式。账号密码登录需要 Samba passdb，本版不提供。",save:"保存设置",saveRestart:"保存并重启",logsConf:"日志 / 配置文件",readLog:"读取日志",viewConf:"查看 smb.conf",waiting:"等待操作...",toolsTitle:"维护中心",textStatus:"文字状态",refreshCard:"刷新模块卡片",forceStop:"强制停止 smbd",cacheHint:"如果模块卡片没有立刻更新，返回模块列表再进入通常会刷新。",readWrite:"可读写",readOnlyValue:"只读",starting:"正在启动...",stopping:"正在停止...",restarting:"正在重启...",saving:"保存配置...",saveRestarting:"保存并重启...",reading:"读取中...",cardRefreshed:"模块卡片已刷新",parseStatusFail:"状态解析失败：",parseConfigFail:"设置解析失败：",initFail:"WebUI 初始化失败：",liveApplyTitle:"即时应用",liveApplyDesc:"所有设置会自动保存；服务运行中时，必要设置会自动重启应用。",applying:"正在应用...",applied:"设置已应用",appliedRestarted:"设置已应用并重启服务",applyFailed:"设置应用失败",authPasswordRequired:"已切换账号密码模式，请设置密码；完成后服务会自动启动",authSettings:"认证设置",authGuest:"Guest / 匿名",authUser:"用户名 / 密码",username:"SMB 用户名",usernameHint:"仅限字母、数字、点、下划线和连字符，最长 32 个字符。",password:"SMB 密码",passwordPlaceholder:"输入新密码后离开输入框立即应用",passwordSet:"已设置（••••••••）",passwordStatusLabel:"密码状态",passwordMaskHint:"已设置时显示固定遮罩；模块只保存 NT 哈希，无法读回原始密码。",passwordNotSet:"尚未设置密码",passwordEmpty:"密码不能为空",passwordApplying:"正在设置密码...",passwordApplied:"密码已设置",passwordFailed:"密码设置失败",authHint:"账号密码模式会停用 Guest，适合其他手机或 Windows 连接；密码只保存 NT 哈希，不写入 config.conf。",protocolHint:"账号密码模式建议使用 SMB2_02～SMB3_11；旧客户端不兼容时可降低最高协议。"},
-      "en":{detecting:"Checking...",waitingLan:"Waiting for LAN",running:"Running",stopped:"Stopped",btnStart:"Start service",btnStop:"Stop service",btnRestart:"Restart SMB service",tabStatus:"Status",tabSettings:"Settings",tabLogs:"Logs",tabTools:"Tools",statusTitle:"SMB share status",sharePath:"Share path",shareName:"Share name",address:"Address",access:"Access",protocol:"SMB protocol",interfaces:"Interfaces",authMode:"Auth mode",guestMode:"Guest / Anonymous",appearanceTitle:"Appearance",themeTitle:"Theme",themeAuto:"System",themeLight:"Light",themeDark:"Dark",themeOled:"OLED Black",languageTitle:"Language",shareSettings:"Share settings",readOnly:"Read-only share",readOnlyDesc:"Clients can read only; writing and deletion are disabled.",autoStart:"Start on boot",autoStartDesc:"Start smbd automatically after boot.",protocolInterface:"Protocol and interfaces",minProtocol:"Minimum SMB protocol",maxProtocol:"Maximum SMB protocol",autoInterfaces:"Auto-add current IPv4",autoInterfacesDesc:"Detect Wi‑Fi / mobile IPv4 addresses and add them to interfaces.",bindInterfaces:"Bind only listed interfaces",bindInterfacesDesc:"Usually recommended; disable it if clients cannot connect.",extraInterfaces:"Extra interfaces / CIDR",guestWarning:"This build is fixed to Guest / anonymous mode. Username/password login requires Samba passdb and is not included.",save:"Save settings",saveRestart:"Save and restart",logsConf:"Logs / config",readLog:"Read log",viewConf:"View smb.conf",waiting:"Waiting...",toolsTitle:"Maintenance",textStatus:"Text status",refreshCard:"Refresh module card",forceStop:"Force stop smbd",cacheHint:"If the module card does not update immediately, leave and re-enter the module list.",readWrite:"Read/write",readOnlyValue:"Read-only",starting:"Starting...",stopping:"Stopping...",restarting:"Restarting...",saving:"Saving...",saveRestarting:"Saving and restarting...",reading:"Reading...",cardRefreshed:"Module card refreshed",parseStatusFail:"Status parse failed: ",parseConfigFail:"Config parse failed: ",initFail:"WebUI initialization failed: ",liveApplyTitle:"Live apply",liveApplyDesc:"All settings are saved automatically. When the service is running, settings that require it are applied by an automatic restart.",applying:"Applying...",applied:"Settings applied",appliedRestarted:"Settings applied and service restarted",applyFailed:"Failed to apply settings",authPasswordRequired:"User/password mode selected. Set a password and the service will start automatically",authSettings:"Authentication",authGuest:"Guest / Anonymous",authUser:"Username / Password",username:"SMB username",usernameHint:"Letters, numbers, dot, underscore and hyphen only; maximum 32 characters.",password:"SMB password",passwordPlaceholder:"Enter a new password, then leave the field to apply",passwordSet:"Set (••••••••)",passwordStatusLabel:"Password status",passwordMaskHint:"A fixed mask is shown when set. Only the NT hash is stored, so the original password cannot be recovered.",passwordNotSet:"Password is not set",passwordEmpty:"Password cannot be empty",passwordApplying:"Setting password...",passwordApplied:"Password set",passwordFailed:"Failed to set password",authHint:"Username/password mode disables Guest access and is recommended for other phones or Windows. Only the NT hash is stored; plaintext is not written to config.conf.",protocolHint:"SMB2_02 through SMB3_11 is recommended for password mode. Lower the maximum protocol for older clients."}
+      "zh-Hant":{detecting:"檢測中...",running:"執行中",stopped:"已停止",btnStart:"啟動服務",btnStop:"停止服務",btnRestart:"重啟 SMB 服務",tabStatus:"目前狀態",tabSettings:"基本設定",tabLogs:"查看日誌",tabTools:"維護中心",statusTitle:"SMB 分享狀態",sharePath:"分享路徑",shareName:"分享名稱",address:"連線位址",access:"讀寫權限",protocol:"SMB 協議",interfaces:"綁定介面",authMode:"認證模式",guestMode:"Guest / 匿名",appearanceTitle:"外觀",themeTitle:"主題",themeAuto:"跟隨系統",themeLight:"白色",themeDark:"黑色",themeOled:"OLED 黑",languageTitle:"語言",shareSettings:"分享設定",readOnly:"唯讀分享",readOnlyDesc:"開啟後客戶端只能讀取，不能寫入或刪除。",autoStart:"開機自動啟動",autoStartDesc:"開機後自動啟動 smbd。",protocolInterface:"協議與介面",minProtocol:"最低 SMB 協議",maxProtocol:"最高 SMB 協議",autoInterfaces:"自動加入目前 IPv4",autoInterfacesDesc:"自動偵測 Wi‑Fi / 行動網路 IP 並加入 interfaces。",bindInterfaces:"只綁定指定介面",bindInterfacesDesc:"通常建議開啟；若連線異常可關閉。",extraInterfaces:"額外 interfaces / CIDR",guestWarning:"本版固定 Guest / 匿名模式。帳密登入需要 Samba passdb，不在此版提供。",save:"保存設定",saveRestart:"保存並重啟",logsConf:"日誌 / 設定檔",readLog:"讀取日誌",viewConf:"查看 smb.conf",waiting:"等待操作...",toolsTitle:"維護中心",textStatus:"文字狀態",refreshCard:"刷新模組卡片",forceStop:"強制停止 smbd",cacheHint:"若模組卡片沒有立刻更新，返回模組列表再進入通常會刷新。",readWrite:"可讀寫",readOnlyValue:"唯讀",starting:"正在啟動...",stopping:"正在停止...",restarting:"正在重啟...",saving:"保存配置...",saveRestarting:"保存並重啟...",reading:"讀取中...",cardRefreshed:"模組卡片已刷新",parseStatusFail:"狀態解析失敗：",parseConfigFail:"設定解析失敗：",initFail:"WebUI 初始化失敗：",liveApplyTitle:"即時套用",liveApplyDesc:"所有設定會自動保存；服務執行中時，必要設定會自動重啟套用。",applying:"正在套用...",applied:"設定已套用",appliedRestarted:"設定已套用並重啟服務",applyFailed:"設定套用失敗",authPasswordRequired:"已切換帳號密碼模式，請設定密碼；完成後服務會自動啟動",authSettings:"認證設定",authGuest:"Guest / 匿名",authUser:"使用者名稱 / 密碼",username:"SMB 使用者名稱",usernameHint:"僅限英數字、點、底線與連字號，最長 32 字元。",password:"SMB 密碼",passwordPlaceholder:"輸入新密碼後離開欄位即時套用",passwordSet:"已設定（••••••••）",passwordStatusLabel:"密碼狀態",passwordMaskHint:"已設定時顯示固定遮罩；模組只保存 NT 雜湊，無法讀回原始密碼。",passwordNotSet:"尚未設定密碼",passwordEmpty:"密碼不能為空",passwordApplying:"正在設定密碼...",passwordApplied:"密碼已設定",passwordFailed:"密碼設定失敗",authHint:"帳密模式會停用 Guest，適合其他手機或 Windows 連線；密碼只保存 NT 雜湊，不寫入 config.conf。",protocolHint:"帳密模式建議使用 SMB2_02～SMB3_11；若舊客戶端不相容，可降低最高協議。"},
+      "zh-Hans":{detecting:"检测中...",running:"运行中",stopped:"已停止",btnStart:"启动服务",btnStop:"停止服务",btnRestart:"重启 SMB 服务",tabStatus:"当前状态",tabSettings:"基本设置",tabLogs:"查看日志",tabTools:"维护中心",statusTitle:"SMB 共享状态",sharePath:"共享路径",shareName:"共享名称",address:"连接地址",access:"读写权限",protocol:"SMB 协议",interfaces:"绑定接口",authMode:"认证模式",guestMode:"Guest / 匿名",appearanceTitle:"外观",themeTitle:"主题",themeAuto:"跟随系统",themeLight:"浅色",themeDark:"深色",themeOled:"OLED 黑",languageTitle:"语言",shareSettings:"共享设置",readOnly:"只读共享",readOnlyDesc:"开启后客户端只能读取，不能写入或删除。",autoStart:"开机自动启动",autoStartDesc:"开机后自动启动 smbd。",protocolInterface:"协议与接口",minProtocol:"最低 SMB 协议",maxProtocol:"最高 SMB 协议",autoInterfaces:"自动加入当前 IPv4",autoInterfacesDesc:"自动检测 Wi‑Fi / 移动网络 IP 并加入 interfaces。",bindInterfaces:"只绑定指定接口",bindInterfacesDesc:"通常建议开启；如果连接异常可以关闭。",extraInterfaces:"额外 interfaces / CIDR",guestWarning:"本版固定 Guest / 匿名模式。账号密码登录需要 Samba passdb，本版不提供。",save:"保存设置",saveRestart:"保存并重启",logsConf:"日志 / 配置文件",readLog:"读取日志",viewConf:"查看 smb.conf",waiting:"等待操作...",toolsTitle:"维护中心",textStatus:"文字状态",refreshCard:"刷新模块卡片",forceStop:"强制停止 smbd",cacheHint:"如果模块卡片没有立刻更新，返回模块列表再进入通常会刷新。",readWrite:"可读写",readOnlyValue:"只读",starting:"正在启动...",stopping:"正在停止...",restarting:"正在重启...",saving:"保存配置...",saveRestarting:"保存并重启...",reading:"读取中...",cardRefreshed:"模块卡片已刷新",parseStatusFail:"状态解析失败：",parseConfigFail:"设置解析失败：",initFail:"WebUI 初始化失败：",liveApplyTitle:"即时应用",liveApplyDesc:"所有设置会自动保存；服务运行中时，必要设置会自动重启应用。",applying:"正在应用...",applied:"设置已应用",appliedRestarted:"设置已应用并重启服务",applyFailed:"设置应用失败",authPasswordRequired:"已切换账号密码模式，请设置密码；完成后服务会自动启动",authSettings:"认证设置",authGuest:"Guest / 匿名",authUser:"用户名 / 密码",username:"SMB 用户名",usernameHint:"仅限字母、数字、点、下划线和连字符，最长 32 个字符。",password:"SMB 密码",passwordPlaceholder:"输入新密码后离开输入框立即应用",passwordSet:"已设置（••••••••）",passwordStatusLabel:"密码状态",passwordMaskHint:"已设置时显示固定遮罩；模块只保存 NT 哈希，无法读回原始密码。",passwordNotSet:"尚未设置密码",passwordEmpty:"密码不能为空",passwordApplying:"正在设置密码...",passwordApplied:"密码已设置",passwordFailed:"密码设置失败",authHint:"账号密码模式会停用 Guest，适合其他手机或 Windows 连接；密码只保存 NT 哈希，不写入 config.conf。",protocolHint:"账号密码模式建议使用 SMB2_02～SMB3_11；旧客户端不兼容时可降低最高协议。"},
+      "en":{detecting:"Checking...",running:"Running",stopped:"Stopped",btnStart:"Start service",btnStop:"Stop service",btnRestart:"Restart SMB service",tabStatus:"Status",tabSettings:"Settings",tabLogs:"Logs",tabTools:"Tools",statusTitle:"SMB share status",sharePath:"Share path",shareName:"Share name",address:"Address",access:"Access",protocol:"SMB protocol",interfaces:"Interfaces",authMode:"Auth mode",guestMode:"Guest / Anonymous",appearanceTitle:"Appearance",themeTitle:"Theme",themeAuto:"System",themeLight:"Light",themeDark:"Dark",themeOled:"OLED Black",languageTitle:"Language",shareSettings:"Share settings",readOnly:"Read-only share",readOnlyDesc:"Clients can read only; writing and deletion are disabled.",autoStart:"Start on boot",autoStartDesc:"Start smbd automatically after boot.",protocolInterface:"Protocol and interfaces",minProtocol:"Minimum SMB protocol",maxProtocol:"Maximum SMB protocol",autoInterfaces:"Auto-add current IPv4",autoInterfacesDesc:"Detect Wi‑Fi / mobile IPv4 addresses and add them to interfaces.",bindInterfaces:"Bind only listed interfaces",bindInterfacesDesc:"Usually recommended; disable it if clients cannot connect.",extraInterfaces:"Extra interfaces / CIDR",guestWarning:"This build is fixed to Guest / anonymous mode. Username/password login requires Samba passdb and is not included.",save:"Save settings",saveRestart:"Save and restart",logsConf:"Logs / config",readLog:"Read log",viewConf:"View smb.conf",waiting:"Waiting...",toolsTitle:"Maintenance",textStatus:"Text status",refreshCard:"Refresh module card",forceStop:"Force stop smbd",cacheHint:"If the module card does not update immediately, leave and re-enter the module list.",readWrite:"Read/write",readOnlyValue:"Read-only",starting:"Starting...",stopping:"Stopping...",restarting:"Restarting...",saving:"Saving...",saveRestarting:"Saving and restarting...",reading:"Reading...",cardRefreshed:"Module card refreshed",parseStatusFail:"Status parse failed: ",parseConfigFail:"Config parse failed: ",initFail:"WebUI initialization failed: ",liveApplyTitle:"Live apply",liveApplyDesc:"All settings are saved automatically. When the service is running, settings that require it are applied by an automatic restart.",applying:"Applying...",applied:"Settings applied",appliedRestarted:"Settings applied and service restarted",applyFailed:"Failed to apply settings",authPasswordRequired:"User/password mode selected. Set a password and the service will start automatically",authSettings:"Authentication",authGuest:"Guest / Anonymous",authUser:"Username / Password",username:"SMB username",usernameHint:"Letters, numbers, dot, underscore and hyphen only; maximum 32 characters.",password:"SMB password",passwordPlaceholder:"Enter a new password, then leave the field to apply",passwordSet:"Set (••••••••)",passwordStatusLabel:"Password status",passwordMaskHint:"A fixed mask is shown when set. Only the NT hash is stored, so the original password cannot be recovered.",passwordNotSet:"Password is not set",passwordEmpty:"Password cannot be empty",passwordApplying:"Setting password...",passwordApplied:"Password set",passwordFailed:"Failed to set password",authHint:"Username/password mode disables Guest access and is recommended for other phones or Windows. Only the NT hash is stored; plaintext is not written to config.conf.",protocolHint:"SMB2_02 through SMB3_11 is recommended for password mode. Lower the maximum protocol for older clients."}
     };
-    let lang=localStorage.getItem("smbdwebui_lang")||"zh-Hant"; if(!I18N[lang]) lang="zh-Hant"; let lastStatus=null;
-    function t(k){return (I18N[lang]&&I18N[lang][k])||I18N["zh-Hant"][k]||k;}
+    Object.assign(I18N["zh-Hant"], {
+        addShare:"新增分享", removeShare:"刪除", shareLabel:"分享",
+        waitingStorage:"等待使用者解鎖／儲存解密",
+        shareInvalid:"請完整填寫分享名稱與路徑，並確認名稱不重複。",
+        autoStartDesc:"開機後若存在可信任區域網路，會自動啟動 smbd。",
+        notifySettings:"系統通知", notifyEnabled:"啟用系統通知",
+        notifyEnabledDesc:"僅保留一條 SMB Server 通知：執行時顯示執行狀態，停止後更新為已停止。關閉後不再傳送新通知；已顯示的通知需手動滑掉。"
+    });
+    Object.assign(I18N["zh-Hans"], {
+        addShare:"添加共享", removeShare:"删除", shareLabel:"共享",
+        waitingStorage:"等待用户解锁／存储解密",
+        shareInvalid:"请完整填写共享名称与路径，并确认名称不重复。",
+        autoStartDesc:"开机后若存在可信任局域网，会自动启动 smbd。",
+        notifySettings:"系统通知", notifyEnabled:"启用系统通知",
+        notifyEnabledDesc:"仅保留一条 SMB Server 通知：运行时显示运行状态，停止后更新为已停止。关闭后不再发送新通知；已显示的通知需手动划掉。"
+    });
+    Object.assign(I18N["en"], {
+        addShare:"Add share", removeShare:"Remove", shareLabel:"Share",
+        waitingStorage:"Waiting for storage unlock/decryption",
+        shareInvalid:"Enter a unique name and path for every share.",
+        autoStartDesc:"Start smbd at boot when a trusted LAN is available.",
+        notifySettings:"System notifications", notifyEnabled:"Enable system notifications",
+        notifyEnabledDesc:"Keep a single SMB Server notification: running state while active, updated to stopped after shutdown. Turning it off stops new notifications; an existing notification must be dismissed manually."
+    });
+    let lang=localStorage.getItem("smbdwebui_lang")||"zh-Hans";
+    if(!I18N[lang]) lang="zh-Hans";
+    let lastStatus=null;
+    let shares=[];
+    const MAX_SHARES=32;
+    function t(k){return (I18N[lang]&&I18N[lang][k])||I18N["zh-Hans"][k]||k;}
     function applyLang(l){
         if(l && I18N[l]){
             lang=l;
@@ -28,6 +56,7 @@
         if(langSelect && langSelect.value!==lang) langSelect.value=lang;
         if(lastStatus) renderStatus(lastStatus);
         else if(elements && elements.statusText) elements.statusText.textContent=t("detecting");
+        renderSharesEditor();
     }
 
     function exec(cmd) {
@@ -49,11 +78,10 @@
         pidBadge: $('pid-badge'),
         version: $('smb-version'),
         logContent: $('log-content'),
+        sharesEditor: $('shares-editor'),
         st: {
-            sharePath: $('st-share-path'),
-            shareName: $('st-share-name'),
-            addresses: $('st-addresses'),
-            access: $('st-access'),
+            shareCount: $('st-share-count'),
+            shares: $('st-shares'),
             protocol: $('st-protocol'),
             interfaces: $('st-interfaces'),
             auth: $('st-auth-mode'),
@@ -64,9 +92,7 @@
         },
         fields: {
             AUTO_START: $('conf-AUTO_START'),
-            SHARE_PATH: $('conf-SHARE_PATH'),
-            SHARE_NAME: $('conf-SHARE_NAME'),
-            READ_ONLY: $('conf-READ_ONLY'),
+            NOTIFY_ENABLED: $('conf-NOTIFY_ENABLED'),
             MIN_PROTOCOL: $('conf-MIN_PROTOCOL'),
             MAX_PROTOCOL: $('conf-MAX_PROTOCOL'),
             BIND_INTERFACES: $('conf-BIND_INTERFACES'),
@@ -125,6 +151,10 @@
         const args = [];
         const list = keys || Object.keys(elements.fields);
         for (const key of list) {
+            if (key === "SHARE_LIST") {
+                args.push(buildSharesArgs());
+                continue;
+            }
             const el = elements.fields[key];
             if (!el) continue;
             args.push(kvArg(key, fieldValue(el)));
@@ -132,8 +162,150 @@
         return args.join(" ");
     }
 
+    function sharesAreValid() {
+        if (!shares.length) return false;
+        const seen = new Set();
+        for (const share of shares) {
+            const name = String(share.name || "").trim();
+            const path = String(share.path || "").trim();
+            if (!name || !path || !path.startsWith("/")) return false;
+            const key = name.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+        }
+        return true;
+    }
+
+    function buildSharesArgs() {
+        const args = [kvArg("SHARE_COUNT", String(shares.length))];
+        shares.forEach((share, index) => {
+            const n = index + 1;
+            args.push(kvArg(`SHARE_${n}_NAME`, String(share.name || "").trim()));
+            args.push(kvArg(`SHARE_${n}_PATH`, String(share.path || "").trim()));
+            args.push(kvArg(`SHARE_${n}_READ_ONLY`, share.readOnly ? "1" : "0"));
+        });
+        return args.join(" ");
+    }
+
+    function markSharesChanged() {
+        pendingKeys.add("SHARE_LIST");
+        scheduleFlush(300);
+    }
+
+    function renderSharesEditor() {
+        const box = elements.sharesEditor;
+        if (!box) return;
+        box.textContent = "";
+        shares.forEach((share, index) => {
+            const n = index + 1;
+            const item = document.createElement("div");
+            item.className = "share-edit-item";
+
+            const head = document.createElement("div");
+            head.className = "share-edit-head";
+            const title = document.createElement("div");
+            title.className = "setting-title";
+            title.textContent = t("shareLabel") + " " + n;
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "btn btn-danger";
+            remove.textContent = t("removeShare");
+            remove.disabled = shares.length <= 1;
+            remove.addEventListener("click", () => {
+                if (shares.length <= 1) return;
+                shares.splice(index, 1);
+                renderSharesEditor();
+                markSharesChanged();
+            });
+            head.append(title, remove);
+
+            const nameField = document.createElement("div");
+            nameField.className = "field";
+            const nameLabel = document.createElement("label");
+            nameLabel.textContent = t("shareName");
+            const nameInput = document.createElement("input");
+            nameInput.className = "input share-name-input";
+            nameInput.type = "text";
+            nameInput.maxLength = 128;
+            nameInput.value = share.name || "";
+            nameInput.placeholder = "InternalStorage";
+            nameInput.setAttribute("aria-label", t("shareName"));
+            nameInput.addEventListener("input", () => {
+                share.name = nameInput.value;
+                if (pendingKeys.has("SHARE_LIST")) scheduleFlush(500);
+            });
+            nameInput.addEventListener("change", () => {
+                share.name = nameInput.value;
+                markSharesChanged();
+            });
+            nameInput.addEventListener("keydown", event => {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    nameInput.blur();
+                }
+            });
+            nameField.append(nameLabel, nameInput);
+
+            const pathField = document.createElement("div");
+            pathField.className = "field";
+            const pathLabel = document.createElement("label");
+            pathLabel.textContent = t("sharePath");
+            const pathInput = document.createElement("input");
+            pathInput.className = "input share-path-input";
+            pathInput.type = "text";
+            pathInput.value = share.path || "";
+            pathInput.placeholder = "/storage/emulated/0";
+            pathInput.setAttribute("aria-label", t("sharePath"));
+            pathInput.addEventListener("input", () => {
+                share.path = pathInput.value;
+                if (pendingKeys.has("SHARE_LIST")) scheduleFlush(500);
+            });
+            pathInput.addEventListener("change", () => {
+                share.path = pathInput.value;
+                markSharesChanged();
+            });
+            pathInput.addEventListener("keydown", event => {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    pathInput.blur();
+                }
+            });
+            pathField.append(pathLabel, pathInput);
+
+            const readRow = document.createElement("div");
+            readRow.className = "setting-row";
+            const readMain = document.createElement("div");
+            readMain.className = "setting-main";
+            const readText = document.createElement("div");
+            const readTitle = document.createElement("div");
+            readTitle.className = "setting-title";
+            readTitle.textContent = t("readOnly");
+            readText.appendChild(readTitle);
+            const toggleLabel = document.createElement("label");
+            toggleLabel.className = "toggle";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = !!share.readOnly;
+            checkbox.setAttribute("aria-label", t("readOnly"));
+            checkbox.addEventListener("change", () => {
+                share.readOnly = checkbox.checked;
+                markSharesChanged();
+            });
+            const slider = document.createElement("span");
+            slider.className = "slider";
+            toggleLabel.append(checkbox, slider);
+            readMain.append(readText, toggleLabel);
+            readRow.appendChild(readMain);
+
+            item.append(head, nameField, pathField, readRow);
+            box.appendChild(item);
+        });
+        const addButton = $('btn-add-share');
+        if (addButton) addButton.disabled = shares.length >= MAX_SHARES;
+    }
+
     const restartRequiredKeys = new Set([
-        "SHARE_PATH", "SHARE_NAME", "READ_ONLY",
+        "SHARE_LIST",
         "MIN_PROTOCOL", "MAX_PROTOCOL", "BIND_INTERFACES",
         "INTERFACES_AUTO", "EXTRA_INTERFACES", "PORT",
         "NETBIOS_NAME", "WORKGROUP", "AUTH_MODE", "SMB_USERNAME"
@@ -155,15 +327,20 @@
     }
 
     async function applyFieldsNow(keys) {
-        if (!keys.length) return;
+        let effectiveKeys = keys;
+        if (keys.includes("SHARE_LIST") && !sharesAreValid()) {
+            setLiveApplyState(t("shareInvalid"), "warn");
+            effectiveKeys = keys.filter(key => key !== "SHARE_LIST");
+        }
+        if (!effectiveKeys.length) return;
 
         const running = !!(lastStatus && lastStatus.running);
-        const mustRestart = running && keys.some(key => restartRequiredKeys.has(key));
+        const mustRestart = running && effectiveKeys.some(key => restartRequiredKeys.has(key));
         applyInProgress = true;
         setLiveApplyState(t("applying"), "warn");
 
         try {
-            const command = `sh ${scriptTool} ${mustRestart ? "save_restart" : "set_config"} ${buildArgs(keys)}`;
+            const command = `sh ${scriptTool} ${mustRestart ? "save_restart" : "set_config"} ${buildArgs(effectiveKeys)}`;
             const res = await exec(command);
 
             if (res.e === 0) {
@@ -216,12 +393,49 @@
         scheduleFlush(delay);
     }
 
+    function sharesFromStatus(j) {
+        if (Array.isArray(j.shares) && j.shares.length) return j.shares;
+        return [{
+            name: j.shareName,
+            path: j.sharePath,
+            readOnly: j.readOnly,
+            addresses: j.addresses
+        }];
+    }
+
+    function renderShareStatus(j) {
+        const box = elements.st.shares;
+        if (!box) return;
+        box.textContent = "";
+        const list = sharesFromStatus(j);
+        if (elements.st.shareCount) elements.st.shareCount.textContent = String(list.length);
+        list.forEach(share => {
+            const item = document.createElement("div");
+            item.className = "share-status-item";
+            const head = document.createElement("div");
+            head.className = "share-status-head";
+            const name = document.createElement("b");
+            name.textContent = share.name || "-";
+            const access = document.createElement("span");
+            access.className = "small";
+            access.textContent = share.readOnly === "1" ? t("readOnlyValue") : t("readWrite");
+            head.append(name, access);
+            const path = document.createElement("div");
+            path.className = "small mono";
+            path.textContent = share.path || "-";
+            const addresses = document.createElement("div");
+            addresses.className = "small mono";
+            addresses.textContent = String(share.addresses || "").split(/\s+/).filter(Boolean).join("\n") || "-";
+            item.append(head, path, addresses);
+            box.appendChild(item);
+        });
+    }
+
     function renderStatus(j) {
         lastStatus=j;
         const isRunning = !!j.running;
-        const waitingLan = !!j.waitingNetwork;
         document.body.className = isRunning ? "running" : "stopped";
-        elements.statusText.textContent = isRunning ? t("running") : (j.waitingStorage ? "等待使用者解鎖／儲存解密" : (waitingLan ? t("waitingLan") : t("stopped")));
+        elements.statusText.textContent = isRunning ? t("running") : (j.waitingStorage ? t("waitingStorage") : t("stopped"));
         if (isRunning && j.pid) {
             elements.pidBadge.textContent = "PID: " + j.pid;
             elements.pidBadge.classList.remove('hidden');
@@ -229,10 +443,7 @@
             elements.pidBadge.classList.add('hidden');
         }
         elements.version.textContent = j.version || "...";
-        elements.st.sharePath.textContent = j.sharePath || "-";
-        elements.st.shareName.textContent = j.shareName || "-";
-        elements.st.addresses.textContent = (j.addresses || "").split(/\s+/).filter(Boolean).join("\n") || "-";
-        elements.st.access.textContent = j.readOnly === "1" ? t("readOnlyValue") : t("readWrite");
+        renderShareStatus(j);
         elements.st.protocol.textContent = (j.minProtocol || "-") + " ~ " + (j.maxProtocol || "-") + " / port " + (j.port || "445");
         elements.st.interfaces.textContent = j.interfaces || "-";
         const userMode = j.authMode === "user";
@@ -274,6 +485,24 @@
             if (el.type === "checkbox") el.checked = conf[k] === "1";
             else el.value = conf[k] || "";
         }
+        const count = Math.max(1, Math.min(MAX_SHARES, parseInt(conf.SHARE_COUNT || "1", 10) || 1));
+        const loadedShares = [];
+        for (let i = 1; i <= count; i += 1) {
+            loadedShares.push({
+                name: conf[`SHARE_${i}_NAME`] || "",
+                path: conf[`SHARE_${i}_PATH`] || "",
+                readOnly: conf[`SHARE_${i}_READ_ONLY`] === "1"
+            });
+        }
+        if (!conf.SHARE_COUNT) {
+            loadedShares[0] = {
+                name: conf.SHARE_NAME || "",
+                path: conf.SHARE_PATH || "",
+                readOnly: conf.READ_ONLY === "1"
+            };
+        }
+        shares = loadedShares;
+        renderSharesEditor();
         passwordConfigured = conf.PASSWORD_SET === "1";
         const passwordStatus = $('password-status');
         const passwordInput = $('auth-password');
@@ -376,6 +605,16 @@
         showToast(t("cardRefreshed"));
     };
     $('btn-force-stop').onclick = () => action("stop", t("stopping"));
+    const addShareButton = $('btn-add-share');
+    if (addShareButton) {
+        addShareButton.addEventListener("click", () => {
+            if (shares.length >= MAX_SHARES) return;
+            shares.push({ name: "", path: "", readOnly: false });
+            renderSharesEditor();
+            const inputs = document.querySelectorAll('#shares-editor .share-name-input');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        });
+    }
 
     document.querySelectorAll('[data-tab]').forEach(b => {
         b.onclick = () => {
@@ -395,10 +634,10 @@
         if (!el) return;
 
         if (el.type === "checkbox" || el.tagName === "SELECT") {
-            // Android 11 WebView 上連續 WebUI exec 容易卡；合併切換後再套用。
+            // Android 11 WebView 上连续 WebUI exec 容易卡；合并切换后再应用。
             el.addEventListener("change", () => queueFieldApply(key, 500));
         } else {
-            // 文字欄位不在每次輸入時保存/重啟，避免輸入路徑/名稱時反覆 fork shell 與重啟 smbd。
+            // 文字字段不在每次输入时保存/重启，避免输入路径/名称时反复 fork shell 与重启 smbd。
             el.addEventListener("change", () => queueFieldApply(key, 300));
             el.addEventListener("keydown", event => {
                 if (event.key === "Enter") {

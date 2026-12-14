@@ -1,15 +1,75 @@
-# v0.3.17
+# v0.4（2026-12-15）
 
-SMB 管理後端遷移至單一 Rust ELF，保留 Samba 4.25.0 資料傳輸引擎與既有帳密。
+> 本版本基于原作者 YAWAsau 的 `Android-_SMB_For_KSU` v0.3.17 继续开发；此前开发阶段没有单独发布，所有改动合并记录在本版本。原版 v0.3.17 的更新记录保留在文末。
 
-- 狀態查詢、設定解析與原子保存、啟停鎖、程序身分與監聽 socket 驗證整合進 smbctl。
-- rtnetlink、inotify、pidfd 與 CE 屬性事件驅動；健康待機無固定輪詢。屬性等待內建於 Rust，移除 netwatch、ntlmhash、propwait 舊 ELF。
-- 修正開機解密等待、分享路徑初始化、日誌按開機輪替，以及 MT_COMPAT_MODE 舊設定升級相容。安裝失敗顯示實際錯誤。
-- 修正 Android robust mutex 不可用時的 Samba 日誌，更新通知元件與圖示，保留真正的錯誤輸出。
-- NDK r30/API 28，ARM64；Rust ELF LOAD/RELRO 16 KiB 對齊。
+## 共享与配置
 
-驗證：16 個 Android 單元測試、Guest 上下載、帳密及錯誤密碼、程序崩潰恢復、設定事件、停止持續性通過；健康待機 CPU 增量為零的取樣通過。以回報者設定重現舊版失敗，修正版自檢與設定保存通過。
+- WebUI 支持维护多个共享（最多 32 个）：添加、删除，并逐个配置共享名称、路径和只读状态。
+- 默认共享改为内置存储 `InternalStorage` → `/storage/emulated/0`，默认读写；删除 SD 卡自动探测，不再自动追加 `[SDCard]`。
+- 旧版单共享字段 `SHARE_PATH`、`SHARE_NAME`、`READ_ONLY` 保留为第 1 个共享的兼容别名，自动迁移，不覆盖已有配置。
+- 共享名称与路径校验；启动或重启准备配置时创建缺失目录，失败时显示实际错误。
 
-相容範圍：仍使用 NTLMv2；Rust 遷移不等於淘汰 NTLM。需要核心提供可用 pidfd（含權限）、rtnetlink、inotify，API 28 不代表所有舊核心皆相容。其他 ROM、群友裝置完整升級仍需實測。
+## WebUI
 
-附件含可刷 ZIP、源碼與建置資料包及 SHA256。Source 包含專案與 vendor 依賴；第三方來源／下載需求以 README 建置說明為準。
+- 管理核心、默认卡片文案、WebUI 默认语言与 README 改用简体中文；保留 `zh-Hant` 和英文。
+- WebUI 多共享编辑、设置自动保存，以及需要重启的配置在服务运行时自动应用。
+- 修复 WebUI 修改配置触发重启时偶尔显示“已停止”的竞态；`status`、`status_text`、`diagnose`、`is_running` 与启停/重启使用同一控制锁。
+- 通知开关切换不再触发 SMB 服务重启。
+
+## 启停、网络与进程
+
+- `AUTO_START` 开机自启动开关恢复显示并生效：只有存在可信局域网时才启动，否则开机直接复位退出。
+- 断网后 3 秒复核；确认仍无可信局域网时停止 Samba、RPC 辅助进程并刷新卡片，监听器退出。之后重新联网不会自动启动。
+- 移除旧的等待网络状态；相关启停路径改为直接复位。
+- `smbd`、监听器与通知子进程使用独立会话，并尝试迁入根 cgroup，避免被模块管理器进程组连带杀死。
+- 生成配置时 `interfaces` 始终包含 `127.0.0.1/8`（loopback）；`BIND_INTERFACES=1` 或 `AUTO_START=1` 时使用 `bind interfaces only = yes`。
+
+## 通知
+
+- 系统通知改为可选总开关，默认关闭。
+- 开启后仅保留一条 `SMB Server` 通知：启动成功显示“正在运行”，停止后更新为“已停止”。
+- 每次发送启动一次性 `app_process` 调用通知 Dex，使用独立会话和根 cgroup，最多等待 3 秒，无常驻通知进程。
+- 关闭通知开关后不再发送新通知；已显示的通知需要手动划掉。
+- 通知渠道名改为英文 `SMB Server`，渠道说明和兜底标题同步英文化；Rust 传入的通知标题为 `SMB Server`，正文为简体。
+- 通知开关与通知渠道文案更新不会触发 SMB 服务重启。
+
+## 模块卡片与安装更新
+
+- 模块卡片随服务启停、网络变化与卡片刷新更新服务状态、共享路径、SMB 地址和认证模式。
+- 更新已有模块时保留更新前的模块卡片描述；更新前服务未运行时不会在安装结束立即刷新，等下次启动/重启再写入当前状态。
+- 默认包描述移除固定的“模式：Guest匿名”。
+- 安装完成后立即激活模块，无需重启；模块管理器仍可能显示通用重启提示。
+
+## 版本、构建与文档
+
+- 模块版本 `v0.4`（`versionCode 61`）；Rust 管理核心 `0.4.0`。
+- 通知 Dex 使用便携 JDK 17 与 Android SDK platform 36／build-tools 36.0.0 重新编译；五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
+- 使用便携构建工具链，不安装 Android Studio，不写入持久环境变量。
+- GitHub 仓库更名为 `Android-SMB-Server-For-KernelSU`；About 描述、README 与更新日志统一为简体中文。
+- 新增模块自动更新支持：`module.prop` 增加 `updateJson`，仓库根目录增加 `update.json`，指向本仓库 v0.4 GitHub Release 的 ZIP 与更新日志；旧版本需手动安装一次带 `updateJson` 的版本后才能启用后续自动更新。
+- README 改为简体中文，补充 loopback、`AUTO_START`／`bind interfaces only`、通知开关、模块卡片刷新说明。
+- README 增加维护说明和贡献者名单：Neet、DeepSeek（AI 编程助手）。
+- 清理旧开发阶段记录与未使用的项目文件：合并此前未单独发布的开发改动，统一归入本版本；更新 `SOURCE_SHA256SUMS.txt`。
+
+## 验证
+
+- Rust `smbctl 0.4.0` 交叉编译通过；通知 Dex 已用 `dexdump` 检查渠道字符串；ZIP 包内 30 项文件哈希校验通过；安装脚本通过 `bash -n` 语法检查。
+- 未进行新的真机验收；状态竞态、通知渠道名称和模块管理器卡片缓存的设备端行为仍需实机确认。
+
+---
+
+# 上游 v0.3.17（原作者记录）
+
+SMB 管理后端迁移至单一 Rust ELF，保留 Samba 4.25.0 数据传输引擎与既有账号密码。
+
+- 状态查询、设置解析与原子保存、启停锁、进程身份与监听 socket 验证整合进 smbctl。
+- rtnetlink、inotify、pidfd 与 CE 属性事件驱动；健康待机无固定轮询。属性等待内建于 Rust，移除 netwatch、ntlmhash、propwait 旧 ELF。
+- 修正开机解密等待、共享路径初始化、日志按开机轮换，以及 MT_COMPAT_MODE 旧设置升级兼容。安装失败显示实际错误。
+- 修正 Android robust mutex 不可用时的 Samba 日志，更新通知组件与图标，保留真正的错误输出。
+- NDK r30/API 28，ARM64；Rust ELF LOAD/RELRO 16 KiB 对齐。
+
+验证：16 个 Android 单元测试、Guest 上传下载、账号密码及错误密码、进程崩溃恢复、设置事件、停止持续性通过；健康待机 CPU 增量为零的采样通过。以报告者设置重现旧版失败，修正版自检与设置保存通过。
+
+兼容范围：仍使用 NTLMv2；Rust 迁移不等于淘汰 NTLM。需要内核提供可用 pidfd（含权限）、rtnetlink、inotify，API 28 不代表所有旧内核皆兼容。其他 ROM、群友设备完整升级仍需实测。
+
+附件含可刷入 ZIP、源码与构建数据包及 SHA256。Source 包含项目与 vendor 依赖；第三方来源／下载需求以 README 构建说明为准。

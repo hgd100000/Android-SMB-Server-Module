@@ -27,7 +27,7 @@ def settle(predicate,timeout=15):
     raise AssertionError('event did not settle')
 try:
     call('watch-stop');call('stop')
-    call('selfcheck');call('set_config',f'SHARE_PATH={base}/share','SHARE_NAME=RustTest','PORT=1445','AUTH_MODE=guest','READ_ONLY=0')
+    call('selfcheck');call('set_config',f'SHARE_PATH={base}/share','SHARE_NAME=RustTest','PORT=1445','AUTH_MODE=guest','READ_ONLY=0','NOTIFY_ENABLED=0')
     previous=call('get_config').stdout
     assert call('set_config','PORT=0',ok=False).returncode
     assert call('get_config').stdout==previous
@@ -61,7 +61,7 @@ try:
     def ticks():
         tail=shell(f'cat /proc/{pid}/stat').stdout.rsplit(') ',1)[1].split()
         return int(tail[11])+int(tail[12])
-    # Wait for the event's synchronous notification to finish before measuring idle.
+    # Wait for the event's reconcile to settle before measuring idle.
     settle(lambda:'poll' in shell(f'cat /proc/{pid}/wchan').stdout)
     a=ticks();time.sleep(5);b=ticks();results['idle_cpu_ticks_5s']=[a,b];assert a==b
     call('set_password_hex','rust-test-pass'.encode().hex())

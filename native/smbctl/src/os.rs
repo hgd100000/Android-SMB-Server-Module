@@ -3,9 +3,12 @@ use std::{
     collections::BTreeSet,
     ffi::{CStr, CString},
     fs,
+    io::Write,
     net::Ipv4Addr,
     os::fd::{AsRawFd, FromRawFd, OwnedFd},
+    os::unix::process::CommandExt,
     path::{Path, PathBuf},
+    process::Command,
     time::{Duration, Instant},
 };
 pub fn fd(n: i32) -> Result<OwnedFd> {
@@ -261,7 +264,7 @@ pub fn terminate(ps: &[Process]) -> Result<()> {
         }
     }
     if polls.iter().any(|p| p.fd >= 0) {
-        return Err("process did not exit after SIGKILL".into());
+        return Err("进程在 SIGKILL 后仍未退出".into());
     }
     Ok(())
 }
@@ -380,6 +383,52 @@ pub fn netlink() -> Result<OwnedFd> {
     }
     Ok(f)
 }
+
+/// Start the child in its own session. The parent still waits for startup failures.
+pub fn setsid(cmd: &mut Command) -> &mut Command {
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    cmd
+}
+
+/// Root cgroup for cgroup v2 / v1 controllers, plus vendor-specific mount points.
+const CGROUP_TARGETS: &[&str] = &[
+    "/sys/fs/cgroup/cgroup.procs",
+    "/dev/cg2_bpf/cgroup.procs",
+    "/acct/uid_0/tasks",
+    "/acct/tasks",
+    "/dev/cpuset/system-background/tasks",
+    "/dev/cpuset/background/tasks",
+    "/dev/blkio/tasks",
+];
+
+/// Best-effort migration out of the manager's app cgroup. Writing to cgroup v2's
+/// /sys/fs/cgroup/cgroup.procs moves a process from 0::/apps/... back to 0::/ .
+/// Failures are expected on devices without a writable target and are ignored.
+pub fn detach_pid(pid: i32) -> Vec<String> {
+    let mut moved = Vec::new();
+    let line = format!("{pid}\n");
+    for path in CGROUP_TARGETS {
+        let Ok(mut file) = fs::OpenOptions::new().write(true).open(path) else {
+            continue;
+        };
+        if file.write_all(line.as_bytes()).is_ok() {
+            moved.push((*path).to_string());
+        }
+    }
+    moved
+}
+
+pub fn detach_self() -> Vec<String> {
+    detach_pid(std::process::id() as i32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -388,6 +437,16 @@ mod tests {
         assert!(!trusted("rmnet0"));
         assert!(!trusted("tun0"));
         assert!(trusted("wlan0"));
+    }
+    #[test]
+    fn cgroup_targets_cover_required_roots() {
+        for required in [
+            "/sys/fs/cgroup/cgroup.procs",
+            "/dev/cg2_bpf/cgroup.procs",
+            "/acct/uid_0/tasks",
+        ] {
+            assert!(CGROUP_TARGETS.contains(&required));
+        }
     }
     #[test]
     fn bind_restricted() {

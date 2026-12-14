@@ -9,4 +9,4 @@ OUT="$LOGDIR/diagnose_$(date '+%Y%m%d-%H%M%S').log"
   "$MODDIR/bin/smbctl" log
 } > "$OUT" 2>&1
 cat "$OUT"
-echo "診斷報告: $OUT"
+echo "诊断报告: $OUT"
