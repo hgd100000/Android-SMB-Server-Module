@@ -23,7 +23,7 @@ files.append(root / 'sha256sum.txt')
 props = dict(line.split('=', 1) for line in (root / 'module.prop').read_text().splitlines() if '=' in line)
 destination = root / 'dist'
 destination.mkdir(exist_ok=True)
-target = destination / ('smbdwebui-' + props['version'] + '.zip')
+target = destination / ('SMB-Server-V' + props['version'].lstrip('vV') + '.zip')
 with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
     for p in files:
         name = p.relative_to(root).as_posix()

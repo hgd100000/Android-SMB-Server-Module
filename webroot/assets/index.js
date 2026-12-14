@@ -35,17 +35,17 @@
         notifyEnabledDesc:"Keep a single SMB Server notification: running state while active, updated to stopped after shutdown. Turning it off stops new notifications; an existing notification must be dismissed manually."
     });
     Object.assign(I18N["zh-Hant"], {
-        netbiosName:"NetBIOS / WSD 名稱",
+        netbiosName:"WSD 設備名稱",
         wsdDiscovery:"Windows 網路探索（WSD）",
         wsdDiscoveryDesc:"允許 Windows 10/11 在「網路」中發現此裝置；使用多播，不會啟用 NetBIOS 或 SMB1。"
     });
     Object.assign(I18N["zh-Hans"], {
-        netbiosName:"NetBIOS / WSD 名称",
+        netbiosName:"WSD 设备名称",
         wsdDiscovery:"Windows 网络发现（WSD）",
         wsdDiscoveryDesc:"允许 Windows 10/11 在“网络”中发现此设备；使用多播，不会启用 NetBIOS 或 SMB1。"
     });
     Object.assign(I18N["en"], {
-        netbiosName:"NetBIOS / WSD name",
+        netbiosName:"WSD device name",
         wsdDiscovery:"Windows network discovery (WSD)",
         wsdDiscoveryDesc:"Allow Windows 10/11 to find this device under Network. Uses multicast; does not enable NetBIOS or SMB1."
     });

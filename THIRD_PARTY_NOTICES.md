@@ -72,7 +72,7 @@ Rust 依赖的许可证文件保留在 `native/smbctl/vendor/<crate>/` 中；从
 
 ## 7. 源码与发布说明
 
-- 源码仓库：https://github.com/hgd100000/Android-SMB-Server-For-KernelSU
+- 源码仓库：https://github.com/hgd100000/Android-SMB-Server-Module
 - 上游第三方源码归档保存在 `build/upstream-source/`。
 - 现有 `v0.4` 模块 Release 的 ZIP 早于本通知；下一次模块发布（计划为 `v0.5`）会随 ZIP 提供本通知、`licenses/` 许可证文本和 Rust 依赖许可证。
 - 本文件用于记录来源和许可证，不构成法律意见。

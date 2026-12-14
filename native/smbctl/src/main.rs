@@ -98,8 +98,16 @@ impl App {
     fn wsd_pids(&self) -> Result<Vec<os::Process>> {
         os::processes(&[self.bin("wsdd2")])
     }
-    fn wsd_lock_pids(&self) -> Result<Vec<os::Process>> {
+    fn wsd_lock_native_pids(&self) -> Result<Vec<os::Process>> {
+        os::processes(&[self.bin("smbwsdlock")])
+    }
+    fn wsd_lock_java_pids(&self) -> Result<Vec<os::Process>> {
         os::processes_cmdline(WSD_LOCK_CLASS)
+    }
+    fn wsd_lock_pids(&self) -> Result<Vec<os::Process>> {
+        let mut pids = self.wsd_lock_native_pids()?;
+        pids.extend(self.wsd_lock_java_pids()?);
+        Ok(pids)
     }
     fn ensure_wsd(&self, c: &Config) {
         if c["WSD_ENABLED"] != "1" {
@@ -116,6 +124,48 @@ impl App {
         if !self.wsd_lock_pids()?.is_empty() {
             return Ok(());
         }
+        if Path::new("/system/lib64/libbinder_ndk.so").is_file() {
+            match self.start_wsd_lock_native() {
+                Ok(()) => return Ok(()),
+                Err(error) => {
+                    self.log(&format!("原生 WSD 多播锁失败，改用兼容模式：{error}"));
+                    let lingering = self.wsd_lock_native_pids()?;
+                    if !lingering.is_empty() {
+                        let _ = os::terminate(&lingering);
+                    }
+                }
+            }
+        }
+        self.start_wsd_lock_java()
+    }
+    fn start_wsd_lock_native(&self) -> Result<()> {
+        let binary = self.bin("smbwsdlock");
+        if !binary.is_file() {
+            return Err("缺少 bin/smbwsdlock".into());
+        }
+        let log = self.rt.join("log/wsdlock.log");
+        fs::write(&log, b"")?;
+        let script = "trap '' HUP\n\"$1\" </dev/null >\"$2\" 2>&1 &";
+        let mut command = Command::new("/system/bin/sh");
+        command
+            .arg("-c")
+            .arg(script)
+            .arg("wsd-lock-native")
+            .arg(&binary)
+            .arg(&log)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let mut child = command.spawn()?;
+        let status = child.wait()?;
+        if !status.success() {
+            return Err(format!("原生多播锁启动壳退出：{status}").into());
+        }
+        let process = self.wait_wsd_lock(&log)?;
+        self.log(&format!("WSD 原生多播锁已启动 pid={}", process.pid));
+        Ok(())
+    }
+    fn start_wsd_lock_java(&self) -> Result<()> {
         let dex = self.bin("smbwsdlock.dex");
         if !dex.is_file() {
             return Err("缺少 bin/smbwsdlock.dex".into());
@@ -139,13 +189,17 @@ impl App {
         if !status.success() {
             return Err(format!("多播锁启动壳退出：{status}").into());
         }
+        let process = self.wait_wsd_lock(&log)?;
+        self.log(&format!("WSD 兼容多播锁已启动 pid={}", process.pid));
+        Ok(())
+    }
+    fn wait_wsd_lock(&self, log: &Path) -> Result<os::Process> {
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
             let output = fs::read_to_string(&log).unwrap_or_default();
-            if let Some(process) = self.wsd_lock_pids()?.first() {
+            if let Some(process) = self.wsd_lock_pids()?.into_iter().next() {
                 if output.contains("SMB_WSD_LOCK_ACQUIRED") {
-                    self.log(&format!("WSD 多播锁已启动 pid={}", process.pid));
-                    return Ok(());
+                    return Ok(process);
                 }
             }
             if Instant::now() >= deadline {
@@ -404,6 +458,8 @@ impl App {
         let n = os::network()?;
         let ps = self.pids()?;
         let running = self.ready_with(&c, &n, &ps);
+        let lock_native = !self.wsd_lock_native_pids()?.is_empty();
+        let lock_java = !self.wsd_lock_java_pids()?.is_empty();
         let waiting_storage = c["ENABLED"] == "1" && !self.shares_ready(&c)?;
         let share_addresses = |name: &str| {
             n.iter()
@@ -461,7 +517,8 @@ impl App {
             "networkWatchMode": "rust-rtnetlink-inotify-pidfd",
             "wsdEnabled": c["WSD_ENABLED"],
             "wsdRunning": !self.wsd_pids()?.is_empty(),
-            "wsdLockRunning": !self.wsd_lock_pids()?.is_empty(),
+            "wsdLockRunning": lock_native || lock_java,
+            "wsdLockMode": if lock_native { "native" } else if lock_java { "java" } else { "" },
             "changeNotify": true,
             "kernelChangeNotify": true,
             "smb3DirectoryLeases": false,

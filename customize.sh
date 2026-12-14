@@ -122,6 +122,7 @@ set_perm "$MODPATH/bin/rpcd_lsad" 0 0 0755
 set_perm "$MODPATH/bin/rpcd_winreg" 0 0 0755
 set_perm "$MODPATH/bin/smbctl" 0 0 0755
 set_perm "$MODPATH/bin/wsdd2" 0 0 0755
+set_perm "$MODPATH/bin/smbwsdlock" 0 0 0755
 set_perm "$MODPATH/control.sh" 0 0 0755
 set_perm "$MODPATH/action.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
@@ -151,6 +152,7 @@ set_perm "$LIVE_MODPATH/bin/rpcd_lsad" 0 0 0755
 set_perm "$LIVE_MODPATH/bin/rpcd_winreg" 0 0 0755
   set_perm "$LIVE_MODPATH/bin/smbctl" 0 0 0755
   set_perm "$LIVE_MODPATH/bin/wsdd2" 0 0 0755
+  set_perm "$LIVE_MODPATH/bin/smbwsdlock" 0 0 0755
   set_perm "$LIVE_MODPATH/control.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/action.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/service.sh" 0 0 0755

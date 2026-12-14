@@ -4,11 +4,13 @@
 
 - 新增 `THIRD_PARTY_NOTICES.md` 和 `licenses/`，整理 Samba、构建依赖、Rust 依赖、原上游项目和通知组件的许可证与来源。
 - 仓库级许可表述改用 GPLv3；保留上游 Rust 组件原有的 `GPL-3.0-or-later` 声明。
-- 新增 Windows 网络发现（WSD）支持：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；使用 `NETBIOS_NAME`/`WORKGROUP`，不启用 NetBIOS 或 SMB1。
-- 新增 `smbwsdlock.dex` 多播锁辅助进程；服务运行时持有 Android Wi-Fi `MulticastLock`，使 WS-Discovery 多播可被 wsdd2 接收。
+- 新增 Windows 网络发现（WSD）支持：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
+- Android 10～17 使用原生 `smbwsdlock` 进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生失败时回退 `smbwsdlock.dex`/app_process（约 48 MB）。
+- WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”；保留内部兼容键 `NETBIOS_NAME`，不启用 NetBIOS 功能。
+- 项目/GitHub 仓库更名为 `Android-SMB-Server-Module`；后续 ZIP 文件使用 `SMB-Server-V{版本}.zip` 命名。
 - 修复安装/热更新时 `bin/wsdd2` 未设置可执行权限，导致 `smbctl` 启动检查失败的问题。
 - 模块版本调整为 `v0.5`（`versionCode 62`）；Rust 管理核心调整为 `0.5.0`。
-- 打包脚本计划在后续构建中随附第三方通知、第三方许可证和 Rust 依赖许可证。
+- 打包脚本会随附第三方通知、第三方许可证和 Rust 依赖许可证。
 - 未发布新版本；`update.json` 和当前 `v0.4` Release 资产保持不变。
 
 # v0.4（2026-12-15）
@@ -58,7 +60,7 @@
 - 模块版本 `v0.4`（`versionCode 61`）；Rust 管理核心 `0.4.0`。
 - 通知 Dex 使用便携 JDK 17 与 Android SDK platform 36／build-tools 36.0.0 重新编译；五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
 - 使用便携构建工具链，不安装 Android Studio，不写入持久环境变量。
-- GitHub 仓库更名为 `Android-SMB-Server-For-KernelSU`；About 描述、README 与更新日志统一为简体中文。
+- GitHub 仓库在 v0.4 时更名为 `Android-SMB-Server-For-KernelSU`（v0.5 起为 `Android-SMB-Server-Module`）；About 描述、README 与更新日志统一为简体中文。
 - 新增模块自动更新支持：`module.prop` 增加 `updateJson`，仓库根目录增加 `update.json`，指向本仓库 v0.4 GitHub Release 的 ZIP 与更新日志；旧版本需手动安装一次带 `updateJson` 的版本后才能启用后续自动更新。
 - README 改为简体中文，补充 loopback、`AUTO_START`／`bind interfaces only`、通知开关、模块卡片刷新说明。
 - README 增加维护说明和贡献者名单：Neet、DeepSeek（AI 编程助手）。

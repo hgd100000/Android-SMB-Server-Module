@@ -1,4 +1,4 @@
-# SMB Server
+# Android-SMB-Server-Module
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
@@ -19,14 +19,16 @@
 
 ## v0.5 主要改动
 
-- 新增 Windows 网络发现（WSD）：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；使用 `NETBIOS_NAME`/`WORKGROUP`，不启用 NetBIOS 或 SMB1。
-- 新增 WSD 多播锁辅助进程 `smbwsdlock.dex`，在服务运行时持有 Android Wi-Fi `MulticastLock`，避免系统过滤 WS-Discovery 多播。
+- 新增 Windows 网络发现（WSD）：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
+- Android 10～17 使用原生 `smbwsdlock` Binder 辅助进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生启动失败时回退到 `smbwsdlock.dex`。
+- WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”，不再宣传 NetBIOS 功能。
 - 修复安装和热更新时 `bin/wsdd2` 未设置可执行权限，导致服务启动检查失败的问题。
 - 补齐第三方组件通知、许可证文件和源码说明；仓库级许可以 GPLv3 表述。
+- 项目/GitHub 仓库改为 `Android-SMB-Server-Module`；后续 ZIP 使用 `SMB-Server-V{版本}.zip` 命名。
 
 ## v0.4 主要改动
 
-本版本基于原作者 YAWAsau 的 `Android-_SMB_For_KSU` v0.3.17 继续开发，合并了此前开发阶段与 v0.4 的全部改动；此前没有单独发布中间版本。完整记录见 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-For-KernelSU/blob/main/CHANGELOG.md)。
+本版本基于原作者 YAWAsau 的 `Android-_SMB_For_KSU` v0.3.17 继续开发，合并了此前开发阶段与 v0.4 的全部改动；此前没有单独发布中间版本。完整记录见 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md)。
 
 ### 共享与 WebUI
 
@@ -55,7 +57,7 @@
 
 - 模块版本为 `v0.4`（`versionCode 61`），Rust 管理核心为 `0.4.0`。
 - 通知 Dex 使用便携 JDK 17 与 Android SDK platform 36／build-tools 36.0.0 重新编译；五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
-- GitHub 仓库更名为 `Android-SMB-Server-For-KernelSU`，About 描述、README 与更新日志统一为简体中文。
+- GitHub 仓库在 v0.4 时更名为 `Android-SMB-Server-For-KernelSU`；v0.5 起改为 `Android-SMB-Server-Module`。About 描述、README 与更新日志统一为简体中文。
 - 新增模块自动更新支持：`module.prop` 增加 `updateJson`，仓库根目录增加 `update.json`，指向本仓库的 GitHub Release。
 
 ## NTLM 兼容性与安全范围
@@ -72,7 +74,7 @@
 - 支持多个共享，每个共享单独配置名称、路径与只读状态。
 - 支持 Guest 匿名模式与账号密码模式。
 - 密码只保存 NT Hash，不将明文写入 `config.conf`。
-- 支持自定义端口、NetBIOS 名称与 Workgroup。
+- 支持自定义端口、WSD 设备名称与 Workgroup。
 - 内置 `wsdd2`，支持 Windows 10/11 通过 WSD 在局域网“网络”中发现本设备。
 - 支持设置 SMB2/SMB3 最低与最高协议。
 - LAN Guard：只在可信局域网接口上启动服务。
@@ -156,17 +158,27 @@
 
 - Android Root 环境
 - `arm64-v8a` 设备
-- 模块格式要求 Magisk `26.4.2` 或兼容的模块管理器
+- 模块格式要求 Magisk `26.4.2`（`minMagisk=26402`）或兼容的模块管理器
 - WebUI 使用 `ksu.exec` 或 `ap.exec` 执行 Root 命令
-- KernelSU／KernelSU Next 与 APatch 类 WebUI 管理器可使用完整 WebUI
 - 没有兼容 WebUI bridge 时，SMB 服务及命令行控制仍可使用
+- Android 10～17 使用原生 Binder 多播锁；Android 9 使用 Java 回退
 
-当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；当前实机验证使用 Android 17，尚未逐一验证 Android 9 及其他版本、ROM 与 Root 管理器。
+| Root 管理器 | 安装／服务／CLI | 模块 WebUI | 验证状态 |
+|---|---|---|---|
+| KernelSU | 支持 | `ksu.exec` | Android 17／OnePlus PLK110 真机验证 |
+| KernelSU Next | 预期兼容 | `ksu.exec` | 未真机验证 |
+| APatch | 预期兼容 | `ap.exec` | 未真机验证 |
+| Magisk 26.4.2+ | 格式／脚本兼容 | 管理器本身无模块 WebUI；可用 CLI／`action.sh`，或尝试 MMRL／KsuWebUI 等第三方宿主 | 未真机验证 |
+| SukiSU／ReSukiSU 等 KernelSU 分支 | 预期兼容 | `ksu.exec` | 未真机验证 |
+
+本模块不依赖 Zygisk 或 metamodule。模块安装脚本使用 Magisk 兼容的 `customize.sh`／`set_perm` 接口；APatch、KernelSU Next 和 KernelSU 分支沿用这套模块格式。通知与多播锁辅助进程使用 root 权限的 `app_process`/系统 Binder，目前只在 KernelSU 上实测，其他管理器需单独验证。
+
+当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；Android 9 使用 Java 多播锁回退。当前只在 Android 17 + KernelSU 上做过完整真机验证，其他 Android 版本、ROM 与 Root 管理器尚未逐一验证。
 
 ## 安装
 
 1. 使用 Magisk、KernelSU、KernelSU Next、APatch 或兼容模块管理器刷入 ZIP。
-2. 打开模块页面，进入 WebUI。
+2. 打开模块页面，进入 WebUI。Magisk 管理器没有原生模块 WebUI 时，可改用命令行或管理器提供的操作按钮；第三方 WebUI 宿主兼容性需单独确认。
 3. 按需要设置认证模式、共享路径与共享列表。
 4. 点击“启动服务”。
 
@@ -174,11 +186,11 @@
 
 ## 模块自动更新
 
-本版本在 `module.prop` 中增加了 `updateJson`，指向本仓库的 [`update.json`](https://raw.githubusercontent.com/hgd100000/Android-SMB-Server-For-KernelSU/main/update.json)。支持 `updateJson` 的模块管理器会读取该清单，并从 GitHub Release 下载新版本。
+本版本在 `module.prop` 中增加了 `updateJson`，指向本仓库的 [`update.json`](https://raw.githubusercontent.com/hgd100000/Android-SMB-Server-Module/main/update.json)。支持 `updateJson` 的模块管理器会读取该清单，并从 GitHub Release 下载新版本。
 
 - 自动更新只对已经安装带 `updateJson` 的版本生效；旧版本需要手动安装一次本版本后，才能启用后续自动更新。
 - 更新清单包含 `version`、`versionCode`、`zipUrl` 与 `changelog`；`zipUrl` 指向对应 Release 的安装包，`changelog` 指向该版本的更新日志。
-- 发布新版本时，需要同步递增 `module.prop` 的 `version`/`versionCode`、更新仓库根目录 `update.json`，并创建对应 GitHub Release，上传 ZIP 与 `changelog.md`；ZIP SHA256 写入 Release 说明，不再上传独立 `.sha256` 附件（历史 `v0.4` 资产保持原样）。
+- 发布新版本时，需要同步递增 `module.prop` 的 `version`/`versionCode`、更新仓库根目录 `update.json`，并创建对应 GitHub Release，上传 ZIP 与 `changelog.md`；ZIP 文件按 `SMB-Server-V{版本}.zip` 命名（如 `v0.5` → `SMB-Server-V0.5.zip`）。ZIP SHA256 写入 Release 说明，不再上传独立 `.sha256` 附件（历史 `v0.4` 资产保持原样）。
 
 ## 首次设置
 
@@ -204,6 +216,8 @@ SHARE_1_NAME=InternalStorage
 SHARE_1_PATH=/storage/emulated/0
 SHARE_1_READ_ONLY=0
 ```
+
+`NETBIOS_NAME` 是保留的兼容配置键，同时用于 Samba `netbios name` 和 WSD 显示名。模块不运行 `nmbd`，并在生成的 Samba 配置中固定 `disable netbios = yes`；WebUI 已将标签改为“WSD 设备名称”。
 
 建议首次使用时：
 
@@ -277,7 +291,7 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 | 自动加入当前 IPv4 | 从可信 LAN 接口读取 IPv4／CIDR |
 | 只绑定指定接口 | 将 `smbd` 限制在生成的 interfaces 列表 |
 | 额外 interfaces／CIDR | 指定当前可信 LAN 的接口名称或手机地址；使用内核回报的实际 CIDR，忽略不存在的地址 |
-| NetBIOS / WSD 名称 | Samba NetBIOS 名称，同时作为 WSD 发现显示名称 |
+| WSD 设备名称 | 兼容键 `NETBIOS_NAME`；用于 WSD 发现显示名和 Samba `netbios name`，不启用 NetBIOS |
 | Workgroup | SMB Workgroup 名称 |
 | Windows 网络发现（WSD） | 启用 wsdd2，使 Windows 10/11 能在“网络”中发现设备；不启用 NetBIOS 或 SMB1 |
 
@@ -289,12 +303,13 @@ WebUI 设置会实时保存。服务运行中修改共享、共享名称或路�
 
 ## Windows 网络发现（WSD）
 
-Windows 10/11 资源管理器“网络”视图使用 WS-Discovery，不依赖本模块此前关闭的 NetBIOS。本版内置 `wsdd2`，并在 WebUI 的“协议与接口”中提供 `WSD_ENABLED` 开关（默认开启）。
+Windows 10/11 资源管理器“网络”视图使用 WS-Discovery，不依赖本模块关闭的 NetBIOS。本版内置 `wsdd2`，并在 WebUI 的“协议与接口”中提供 `WSD_ENABLED` 开关（默认开启）。
 
-- WSD 使用 `NETBIOS_NAME` 作为显示名称、`WORKGROUP` 作为组名；不会改变 `disable netbios = yes`，也不会启用 SMB1。
+- WSD 使用兼容键 `NETBIOS_NAME` 作为设备显示名称、`WORKGROUP` 作为组名；不会改变 `disable netbios = yes`，也不会启用 SMB1。
 - WSD 使用 UDP/TCP 3702；同时提供 LLMNR（UDP/TCP 5355）。服务只绑定当前首个可信局域网接口。
 - Windows 端需要开启网络发现，并使用专用网络配置；手机和 Windows 客户端必须在同一子网。
-- 模块内置 `smbwsdlock.dex` 辅助进程，在服务运行时持有 Android Wi‑Fi 多播锁；状态 JSON 会报告 `wsdLockRunning`。辅助进程会占用一定内存，不需要网络发现时可在 WebUI 关闭 WSD 开关。
+- Android 10～17 使用原生 `bin/smbwsdlock` 持有 Wi‑Fi 多播锁，实测 PSS 约 0.9 MB；Android 9 或原生启动失败时回退到 `bin/smbwsdlock.dex`/app_process。状态 JSON 会报告 `wsdLockRunning` 与 `wsdLockMode`（`native`/`java`）。
+- 原生辅助进程仅在 SMB 服务运行且 WSD 开启时存在；不需要网络发现时可在 WebUI 关闭 WSD 开关。
 - 部分 Android ROM 或省电模式仍可能限制多播或后台进程；如无法发现，可直接使用 `\\<手机IP>\InternalStorage`。
 
 ## Windows 目录刷新
@@ -483,7 +498,8 @@ bin/rpcd_winreg                  远程注册表 RPC 服务
 bin/smbctl                       Rust 管理核心及事件监听器
 bin/smbnotify.dex                系统通知发送 Dex
 bin/wsdd2                        WSD/LLMNR 发现守护进程
-bin/smbwsdlock.dex               Wi‑Fi 多播锁辅助 Dex
+bin/smbwsdlock                   原生 Wi‑Fi 多播锁辅助进程（Android 10+）
+bin/smbwsdlock.dex               Wi‑Fi 多播锁 Java 回退 Dex（Android 9）
 webroot/                         WebUI
 docs/                            验证记录与界面截图
 ```
@@ -505,9 +521,10 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 
 ```powershell
 ./native/wsdd2/build.ps1 -Ndk C:/path/to/android-ndk-r30
+./native/wsdlock/build-native.ps1 -Ndk C:/path/to/android-ndk-r30
 ```
 
-本版重新编译范围包含 Rust 管理核心 `native/smbctl`、通知发送 Dex `native/notify`、WSD 发现组件 `native/wsdd2` 和多播锁辅助 Dex `native/wsdlock`；模块入口脚本、WebUI、模块元数据也同步更新。`bin/` 下的五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
+本版重新编译范围包含 Rust 管理核心 `native/smbctl`、通知发送 Dex `native/notify`、WSD 发现组件 `native/wsdd2`、原生多播锁辅助 `native/wsdlock` 及其 Java 回退 Dex；模块入口脚本、WebUI、模块元数据也同步更新。`bin/` 下的五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
 
 通知 Dex 使用便携 JDK 17 与便携 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio，也不写入系统环境变量：
 
@@ -526,7 +543,7 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:
 python scripts/package_module.py
 ```
 
-输出到 `dist/smbdwebui-v0.5.zip` 及对应 `.sha256`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/SMB-Server-V0.5.zip` 及对应 `.sha256`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；仓库内的 `build/` 保留上游构建脚本和资料，但当前发布包中的 Samba ELF 是复用的预编译产物，不保证与仓库内所有构建资料一一对应。
 
@@ -534,7 +551,7 @@ Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `bui
 
 本项目基于 GPLv3 的原上游项目。除第三方组件和文件内另有许可声明外，项目代码按 GPLv3 提供，见 [LICENSE](LICENSE)；上游 `native/smbctl/Cargo.toml` 保留 `GPL-3.0-or-later` 声明。Samba 使用 GPLv3-or-later／LGPLv3-or-later，具体适用条款以各组件为准。
 
-分发编译后的 Samba 二进制时，应一并提供其对应源码、修改内容和构建方式。第三方组件、许可证和源码位置见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [licenses/README.md](licenses/README.md)。源码仓库：https://github.com/hgd100000/Android-SMB-Server-For-KernelSU。
+分发编译后的 Samba 二进制时，应一并提供其对应源码、修改内容和构建方式。第三方组件、许可证和源码位置见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [licenses/README.md](licenses/README.md)。源码仓库：https://github.com/hgd100000/Android-SMB-Server-Module。
 
 ## 问题反馈
 
