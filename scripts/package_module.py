@@ -1,9 +1,33 @@
 """Repackage existing runtime bytes; no native compilation or private data."""
 from pathlib import Path
 import hashlib
+import sys
 import zipfile
 
 root = Path(__file__).resolve().parents[1]
+props = dict(line.split('=', 1) for line in (root / 'module.prop').read_text().splitlines() if '=' in line)
+destination = root / 'dist'
+destination.mkdir(exist_ok=True)
+
+
+def write_release_changelog(version):
+    lines = (root / 'CHANGELOG.md').read_text(encoding='utf-8').splitlines(keepends=True)
+    prefix = '# ' + version
+    try:
+        start = next(i for i, line in enumerate(lines) if line.startswith(prefix))
+    except StopIteration:
+        raise SystemExit('CHANGELOG missing section for ' + version)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith('# ')), len(lines))
+    text = ''.join(lines[start:end]).rstrip() + '\n'
+    target = destination / 'changelog.md'
+    target.write_text(text, encoding='utf-8', newline='\n')
+    print(target)
+
+
+write_release_changelog(props['version'])
+if '--changelog-only' in sys.argv[1:]:
+    raise SystemExit(0)
+
 files = [root / name for name in (
     'module.prop', 'action.sh', 'control.sh', 'customize.sh', 'diagnose.sh',
     'network_watch.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE',
@@ -20,9 +44,6 @@ hashes = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' +
                  p.relative_to(root).as_posix() + '\n' for p in files)
 (root / 'sha256sum.txt').write_text(hashes, encoding='ascii', newline='\n')
 files.append(root / 'sha256sum.txt')
-props = dict(line.split('=', 1) for line in (root / 'module.prop').read_text().splitlines() if '=' in line)
-destination = root / 'dist'
-destination.mkdir(exist_ok=True)
 target = destination / ('SMB-Server-V' + props['version'].lstrip('vV') + '.zip')
 with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
     for p in files:
