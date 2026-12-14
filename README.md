@@ -2,9 +2,9 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v0.4`
-- versionCode：`61`
-- Rust 管理核心：`0.4.0`
+- 当前版本：`v0.5`
+- versionCode：`62`
+- Rust 管理核心：`0.5.0`
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
 - 架构：`arm64-v8a`
@@ -16,6 +16,13 @@
 ## 维护说明
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
+
+## v0.5 主要改动
+
+- 新增 Windows 网络发现（WSD）：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；使用 `NETBIOS_NAME`/`WORKGROUP`，不启用 NetBIOS 或 SMB1。
+- 新增 WSD 多播锁辅助进程 `smbwsdlock.dex`，在服务运行时持有 Android Wi-Fi `MulticastLock`，避免系统过滤 WS-Discovery 多播。
+- 修复安装和热更新时 `bin/wsdd2` 未设置可执行权限，导致服务启动检查失败的问题。
+- 补齐第三方组件通知、许可证文件和源码说明；仓库级许可以 GPLv3 表述。
 
 ## v0.4 主要改动
 
@@ -171,7 +178,7 @@
 
 - 自动更新只对已经安装带 `updateJson` 的版本生效；旧版本需要手动安装一次本版本后，才能启用后续自动更新。
 - 更新清单包含 `version`、`versionCode`、`zipUrl` 与 `changelog`；`zipUrl` 指向对应 Release 的安装包，`changelog` 指向该版本的更新日志。
-- 发布新版本时，需要同步递增 `module.prop` 的 `version`/`versionCode`、更新仓库根目录 `update.json`，并创建对应 GitHub Release，上传 ZIP、`.sha256` 与 `changelog.md`。
+- 发布新版本时，需要同步递增 `module.prop` 的 `version`/`versionCode`、更新仓库根目录 `update.json`，并创建对应 GitHub Release，上传 ZIP 与 `changelog.md`；ZIP SHA256 写入 Release 说明，不再上传独立 `.sha256` 附件（历史 `v0.4` 资产保持原样）。
 
 ## 首次设置
 
@@ -287,7 +294,8 @@ Windows 10/11 资源管理器“网络”视图使用 WS-Discovery，不依赖�
 - WSD 使用 `NETBIOS_NAME` 作为显示名称、`WORKGROUP` 作为组名；不会改变 `disable netbios = yes`，也不会启用 SMB1。
 - WSD 使用 UDP/TCP 3702；同时提供 LLMNR（UDP/TCP 5355）。服务只绑定当前首个可信局域网接口。
 - Windows 端需要开启网络发现，并使用专用网络配置；手机和 Windows 客户端必须在同一子网。
-- 部分 Android ROM 或省电模式会过滤 Wi‑Fi 多播，导致发现不稳定；如无法发现，可直接使用 `\\<手机IP>\InternalStorage`，或暂时关闭再启用 WSD 开关。
+- 模块内置 `smbwsdlock.dex` 辅助进程，在服务运行时持有 Android Wi‑Fi 多播锁；状态 JSON 会报告 `wsdLockRunning`。辅助进程会占用一定内存，不需要网络发现时可在 WebUI 关闭 WSD 开关。
+- 部分 Android ROM 或省电模式仍可能限制多播或后台进程；如无法发现，可直接使用 `\\<手机IP>\InternalStorage`。
 
 ## Windows 目录刷新
 
@@ -474,6 +482,8 @@ bin/rpcd_lsad                    LSA／SAMR 等 RPC 服务
 bin/rpcd_winreg                  远程注册表 RPC 服务
 bin/smbctl                       Rust 管理核心及事件监听器
 bin/smbnotify.dex                系统通知发送 Dex
+bin/wsdd2                        WSD/LLMNR 发现守护进程
+bin/smbwsdlock.dex               Wi‑Fi 多播锁辅助 Dex
 webroot/                         WebUI
 docs/                            验证记录与界面截图
 ```
@@ -497,7 +507,7 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 ./native/wsdd2/build.ps1 -Ndk C:/path/to/android-ndk-r30
 ```
 
-本版重新编译范围包含 Rust 管理核心 `native/smbctl` 和通知发送 Dex `native/notify`（渠道文案更新）；模块入口脚本、WebUI、模块元数据也同步更新。`bin/` 下的五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
+本版重新编译范围包含 Rust 管理核心 `native/smbctl`、通知发送 Dex `native/notify`、WSD 发现组件 `native/wsdd2` 和多播锁辅助 Dex `native/wsdlock`；模块入口脚本、WebUI、模块元数据也同步更新。`bin/` 下的五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
 
 通知 Dex 使用便携 JDK 17 与便携 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio，也不写入系统环境变量：
 
@@ -507,6 +517,7 @@ $env:JAVA_HOME = "$root\tools\jdk"
 $env:ANDROID_HOME = "$root\tools\android-sdk"
 $env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:PATH"
 ./native/notify/build.ps1 -Sdk $env:ANDROID_HOME
+./native/wsdlock/build.ps1 -Sdk $env:ANDROID_HOME
 ```
 
 重新打包：
@@ -515,7 +526,7 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:
 python scripts/package_module.py
 ```
 
-输出到 `dist/smbdwebui-v0.4.zip` 及对应 `.sha256`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/smbdwebui-v0.5.zip` 及对应 `.sha256`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；仓库内的 `build/` 保留上游构建脚本和资料，但当前发布包中的 Samba ELF 是复用的预编译产物，不保证与仓库内所有构建资料一一对应。
 

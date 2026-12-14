@@ -195,6 +195,48 @@ pub fn processes(exes: &[PathBuf]) -> Result<Vec<Process>> {
     }
     Ok(out)
 }
+pub fn processes_cmdline(needle: &str) -> Result<Vec<Process>> {
+    let mut out = vec![];
+    for e in fs::read_dir("/proc")?.flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else {
+            continue;
+        };
+        let Some(before) = start(pid) else { continue };
+        let Ok(cmdline) = fs::read(e.path().join("cmdline")) else {
+            continue;
+        };
+        if !cmdline
+            .split(|b| *b == 0)
+            .any(|arg| String::from_utf8_lossy(arg).contains(needle))
+        {
+            continue;
+        }
+        let Ok(exe) = fs::read_link(e.path().join("exe")) else {
+            continue;
+        };
+        let handle = match fd(unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) as i32 }) {
+            Ok(h) => h,
+            Err(e) => {
+                if start(pid).is_none() {
+                    continue;
+                }
+                return Err(e);
+            }
+        };
+        if start(pid).as_ref() != Some(&before)
+            || fs::read_link(e.path().join("exe")).ok().as_ref() != Some(&exe)
+        {
+            continue;
+        }
+        out.push(Process {
+            pid,
+            start: before,
+            exe,
+            handle,
+        });
+    }
+    Ok(out)
+}
 pub fn terminate(ps: &[Process]) -> Result<()> {
     for p in ps {
         if unsafe {

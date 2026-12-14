@@ -1,12 +1,15 @@
-# 未发布（计划随 v0.4.1）
+# v0.5（未发布）
 
-> 以下改动仅存在于源码主分支，尚未创建新 Tag 或 GitHub Release；现有 `v0.4` Release 保持不变。
+> 以下改动暂定为 v0.5，尚未创建新 Tag 或 GitHub Release；现有 `v0.4` Release 资产保持不变，`update.json` 仍指向 v0.4。
 
 - 新增 `THIRD_PARTY_NOTICES.md` 和 `licenses/`，整理 Samba、构建依赖、Rust 依赖、原上游项目和通知组件的许可证与来源。
 - 仓库级许可表述改用 GPLv3；保留上游 Rust 组件原有的 `GPL-3.0-or-later` 声明。
 - 新增 Windows 网络发现（WSD）支持：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；使用 `NETBIOS_NAME`/`WORKGROUP`，不启用 NetBIOS 或 SMB1。
+- 新增 `smbwsdlock.dex` 多播锁辅助进程；服务运行时持有 Android Wi-Fi `MulticastLock`，使 WS-Discovery 多播可被 wsdd2 接收。
+- 修复安装/热更新时 `bin/wsdd2` 未设置可执行权限，导致 `smbctl` 启动检查失败的问题。
+- 模块版本调整为 `v0.5`（`versionCode 62`）；Rust 管理核心调整为 `0.5.0`。
 - 打包脚本计划在后续构建中随附第三方通知、第三方许可证和 Rust 依赖许可证。
-- 未发布新版本，未改动模块版本、`update.json` 和当前 `v0.4` Release 资产。
+- 未发布新版本；`update.json` 和当前 `v0.4` Release 资产保持不变。
 
 # v0.4（2026-12-15）
 

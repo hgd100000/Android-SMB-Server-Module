@@ -14,6 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const WSD_LOCK_CLASS: &str = "com.yawasau.smbwebui.WsdMulticastLock";
 
 fn render_template(template: &str, values: &[(&str, String)]) -> Result<String> {
     let mut out = String::new();
@@ -97,12 +98,61 @@ impl App {
     fn wsd_pids(&self) -> Result<Vec<os::Process>> {
         os::processes(&[self.bin("wsdd2")])
     }
+    fn wsd_lock_pids(&self) -> Result<Vec<os::Process>> {
+        os::processes_cmdline(WSD_LOCK_CLASS)
+    }
     fn ensure_wsd(&self, c: &Config) {
         if c["WSD_ENABLED"] != "1" {
             return;
         }
+        if let Err(error) = self.start_wsd_lock() {
+            self.log(&format!("WSD 多播锁启动失败：{error}"));
+        }
         if let Err(error) = self.start_wsd(c) {
             self.log(&format!("WSD 启动失败：{error}"));
+        }
+    }
+    fn start_wsd_lock(&self) -> Result<()> {
+        if !self.wsd_lock_pids()?.is_empty() {
+            return Ok(());
+        }
+        let dex = self.bin("smbwsdlock.dex");
+        if !dex.is_file() {
+            return Err("缺少 bin/smbwsdlock.dex".into());
+        }
+        let log = self.rt.join("log/wsdlock.log");
+        fs::write(&log, b"")?;
+        let script = "trap '' HUP\nCLASSPATH=\"$1\" /system/bin/app_process /system/bin \"$2\" </dev/null >\"$3\" 2>&1 &";
+        let mut command = Command::new("/system/bin/sh");
+        command
+            .arg("-c")
+            .arg(script)
+            .arg("wsd-lock")
+            .arg(&dex)
+            .arg(WSD_LOCK_CLASS)
+            .arg(&log)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let mut child = command.spawn()?;
+        let status = child.wait()?;
+        if !status.success() {
+            return Err(format!("多播锁启动壳退出：{status}").into());
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let output = fs::read_to_string(&log).unwrap_or_default();
+            if let Some(process) = self.wsd_lock_pids()?.first() {
+                if output.contains("SMB_WSD_LOCK_ACQUIRED") {
+                    self.log(&format!("WSD 多播锁已启动 pid={}", process.pid));
+                    return Ok(());
+                }
+            }
+            if Instant::now() >= deadline {
+                let detail = output.lines().last().unwrap_or("");
+                return Err(format!("多播锁辅助进程未就绪：{detail}").into());
+            }
+            std::thread::sleep(Duration::from_millis(50));
         }
     }
     fn start_wsd(&self, c: &Config) -> Result<()> {
@@ -411,6 +461,7 @@ impl App {
             "networkWatchMode": "rust-rtnetlink-inotify-pidfd",
             "wsdEnabled": c["WSD_ENABLED"],
             "wsdRunning": !self.wsd_pids()?.is_empty(),
+            "wsdLockRunning": !self.wsd_lock_pids()?.is_empty(),
             "changeNotify": true,
             "kernelChangeNotify": true,
             "smb3DirectoryLeases": false,
@@ -553,9 +604,14 @@ impl App {
             "rpcd_classic",
             "rpcd_lsad",
             "rpcd_winreg",
+            "wsdd2",
         ];
         let ps = os::processes(&names.iter().map(|s| self.bin(s)).collect::<Vec<_>>())?;
         os::terminate(&ps)?;
+        let lock = self.wsd_lock_pids()?;
+        if !lock.is_empty() {
+            os::terminate(&lock)?;
+        }
         self.log("停机完成");
         Ok(())
     }

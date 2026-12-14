@@ -336,6 +336,15 @@ pub fn run(a: &App) -> Result<()> {
             events: libc::POLLIN,
             revents: 0,
         });
+        let wsd_lock_children = a.wsd_lock_pids()?;
+        p.push(libc::pollfd {
+            fd: wsd_lock_children
+                .first()
+                .map(|p| p.handle.as_raw_fd())
+                .unwrap_or(-1),
+            events: libc::POLLIN,
+            revents: 0,
+        });
         let remaining = |deadline: Instant| -> i32 {
             deadline
                 .saturating_duration_since(Instant::now())
@@ -382,6 +391,10 @@ pub fn run(a: &App) -> Result<()> {
         }
         if !wsd_children.is_empty() && p.get(5).is_some_and(|p| p.revents != 0) {
             a.log("WSD 已退出，等待协调重启");
+            force = true;
+        }
+        if !wsd_lock_children.is_empty() && p.get(6).is_some_and(|p| p.revents != 0) {
+            a.log("WSD 多播锁已退出，等待协调重启");
             force = true;
         }
         if p[0].revents != 0 || p[1].revents != 0 {
