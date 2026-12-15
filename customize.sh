@@ -13,7 +13,9 @@ log_install() {
   printf '%s pid=%s component=install level=%s stage=%s %s\n'     "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$$" "$1" "$2" "$3"     >> "$INSTALL_LOG" 2>/dev/null
 }
 OLD_MODULE_DESC=
+OLD_MODULE_PRESENT=0
 if [ -f "$LIVE_MODPATH/module.prop" ]; then
+  OLD_MODULE_PRESENT=1
   OLD_MODULE_DESC="$(grep '^description=' "$LIVE_MODPATH/module.prop" 2>/dev/null | head -n 1)"
 fi
 replace_module_description() {
@@ -134,7 +136,7 @@ set_perm "$MODPATH/uninstall.sh" 0 0 0755
 # 将本次安装内容同步到正式模块目录后即可立即使用，不必等待重启挂载。
 if [ "$MODPATH" != "$LIVE_MODPATH" ]; then
   log_install INFO LIVE_ACTIVATE "同步到正式模块目录"
-  ui_print "- 正在立即激活模块（无需重启）"
+  ui_print "- 正在立即激活模块"
   mkdir -p "$LIVE_MODPATH"
 
   # 移除上一版程序与 WebUI，设置保存在独立 DATA_DIR，不会被清除。
@@ -204,6 +206,11 @@ log_install INFO LOG_LINK "建立日志链接 logs -> $DATA_DIR/runtime/log"
 rm -f "$DATA_DIR/runtime/cache/smbd_version"
 log_install INFO INSTALL_DONE "安装/热更新完成"
 ui_print "- 完成"
-ui_print "- 重新打开模块页面即可立即使用 WebUI"
-ui_print "- 本模块无需重启"
-ui_print "- 模块管理器仍可能显示通用重启提示"
+if [ -d /data/adb/ksu ] && [ "$OLD_MODULE_PRESENT" = "1" ]; then
+  ui_print "- KernelSU 更新后需重启一次"
+  ui_print "- 重启后才能使用模块 Action 和 WebUI"
+else
+  ui_print "- 重新打开模块页面即可立即使用 WebUI"
+  ui_print "- 本模块无需重启"
+  ui_print "- 模块管理器仍可能显示通用重启提示"
+fi
