@@ -2,20 +2,28 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v0.6`
+- 当前版本：`v0.7beta1`
 - versionCode：`63`
-- Rust 管理核心：`0.6.0`
+- Rust 管理核心：`0.7.0`
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
 - 架构：`arm64-v8a`
-- Samba：`4.25.0`
-- Samba 五个服务 ELF 已使用 NDK r30、API 28 重建
+- Samba：`4.25.3`
+- Samba 六个服务 ELF（`smbd`、`nmbd` 与四个 RPC 辅助程序）已使用 NDK r30、API 28 重建
 
 > **安全警告**：当前默认配置使用 Guest 匿名认证，并把整个内部存储 `/storage/emulated/0` 以读写方式共享。任何能访问手机局域网 IP 和 TCP 445 端口的设备，都可以读取、修改或删除内部存储中的文件。建议立即改用账号密码模式，并按需缩小共享范围。不要把 TCP 445 直接暴露到互联网。
 
 ## 维护说明
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
+
+## v0.7beta1（2026-12-15）测试版
+
+- Samba 更新至 `4.25.3`，包含 SMB 会话重新认证与 SMB3 签名相关安全修复；AES-128-GMAC 签名被移除，默认使用 AES-128-CMAC 和 HMAC-SHA256。
+- 重新加入可选 `nmbd`，WebUI 增加“启用 NetBIOS 名称服务（nmbd）”开关，`NETBIOS_ENABLED` 默认关闭。
+- 启用时按服务生命周期启停 `nmbd`，生成了 `disable netbios = no`；保持现有最低 SMB 协议与端口设置，不启用 SMB1。
+- NetBIOS 名称最多 15 个字符；仅启用 NetBIOS 时执行该限制。
+- 本版为测试版，未发布；`versionCode` 沿用 `63`。
 
 ## v0.6（2026-12-15）主要改动
 
@@ -79,8 +87,8 @@
 
 ## 功能
 
-- 内置 Samba 4.25.0 `smbd` 与四个 RPC 辅助程序。
-- 五个服务器 ELF 均为 ARM64 完整静态链接，无 `PT_INTERP` 或 `DT_NEEDED`。
+- 内置 Samba 4.25.3 `smbd`、`nmbd` 与四个 RPC 辅助程序。
+- 六个服务器 ELF 均为 ARM64 完整静态链接，无 `PT_INTERP` 或 `DT_NEEDED`。
 - WebUI 支持启动、停止与重启 SMB 服务。
 - 支持多个共享，每个共享单独配置名称、路径与只读状态。
 - 支持 Guest 匿名模式与账号密码模式。
@@ -88,6 +96,7 @@
 - 支持自定义端口、WSD 设备名称与 Workgroup。
 - 可选同步系统设备名称（DHCP）；默认关闭，只同步自定义的 WSD 设备名称。
 - 内置 `wsdd2`，支持 Windows 10/11 通过 WSD 在局域网“网络”中发现本设备。
+- 可选启用 `nmbd` 提供 NetBIOS 名称解析；默认关闭，使用当前设备名称，最多 15 个字符。
 - 支持设置 SMB2/SMB3 最低与最高协议。
 - LAN Guard：只在可信局域网接口上启动服务。
 - 原生 rtnetlink、inotify、pidfd 事件监听，不使用周期轮询。
@@ -222,6 +231,7 @@ PORT=445
 NETBIOS_NAME=ANDROIDSMB
 WORKGROUP=WORKGROUP
 WSD_ENABLED=1
+NETBIOS_ENABLED=0
 DEVICE_NAME_SYNC=0
 AUTH_MODE=guest
 SMB_USERNAME=speedbackup
@@ -231,7 +241,7 @@ SHARE_1_PATH=/storage/emulated/0
 SHARE_1_READ_ONLY=0
 ```
 
-`NETBIOS_NAME` 是保留的旧配置键，现在用于 WSD/设备名称；WebUI 中显示为“WSD 设备名称”。
+`NETBIOS_NAME` 是保留的旧配置键，现在用于 WSD/设备名称；启用 `nmbd` 时也作为 NetBIOS 名称，此时最多 15 个字符。
 
 建议首次使用时：
 
@@ -308,6 +318,7 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 | WSD 设备名称 | 用于 WSD 发现和设备名称；旧配置键为 `NETBIOS_NAME` |
 | Workgroup | SMB Workgroup 名称 |
 | Windows 网络发现（WSD） | 启用 wsdd2，使 Windows 10/11 能在“网络”中发现设备 |
+| 启用 NetBIOS 名称服务（nmbd） | 默认关闭；启用后启动 nmbd 提供 NetBIOS 名称解析，不启用 SMB1；名称限 15 个字符 |
 | 同步系统设备名称（DHCP） | 默认关闭；仅自定义 WSD 名称时同步系统设备名称 |
 
 不接受 `0.0.0.0/0` 作为额外绑定；填入手机地址但掩码不匹配时，会使用当前实际掩码。没有可绑定的可信局域网时，不会只靠短暂出现的 PID 回报启动成功。
@@ -323,6 +334,14 @@ WebUI 设置会实时保存。服务运行中修改共享、共享名称或路�
 - 使用 `NETBIOS_NAME` 作为设备名、`WORKGROUP` 作为组名；WSD 使用 UDP/TCP 3702，并同时提供 LLMNR（UDP/TCP 5355）。
 - 仅绑定当前首个可信局域网接口；Windows 端需开启网络发现并使用专用网络。
 - 服务运行且 WSD 开启时会持有 Wi‑Fi 多播锁，停止或关闭后释放；可能略微增加耗电。无法发现时可使用 `\\<手机IP>\InternalStorage`。
+
+## NetBIOS 名称服务（nmbd）
+
+WebUI 的“协议与接口”中提供“启用 NetBIOS 名称服务（nmbd）”开关，配置项为 `NETBIOS_ENABLED`，默认关闭。启用后，模块启动 `nmbd` 并使用当前 `NETBIOS_NAME` 提供 NetBIOS 名称解析；该名称最多 15 个 ASCII 字母、数字或连字符，不能以连字符开头或结尾。
+
+- 仅启用时生成 `disable netbios = no`，并随 SMB 服务启停 `nmbd`；关闭后恢复为 `disable netbios = yes`。
+- 保持当前 SMB 最低协议和端口配置，不启用 SMB1。
+- WSD 与 `nmbd` 可同时开启；WSD 继续负责 Windows 网络发现。`nmbd` 主要提供传统 NetBIOS 名称解析和旧式 SMB 浏览，macOS Finder 等基于 Bonjour 的发现不在本功能的保证范围内。
 
 ## 同步系统设备名称（DHCP）
 
@@ -466,7 +485,7 @@ su
 - 监听器接收 rtnetlink、inotify、CE 属性与 master pidfd 事件；服务运行中遇到配置变更或 `smbd` 崩溃时继续按原有重试策略恢复。
 - 监听器只在服务启动时存在，断网确认停止后立即退出；不会因为网络恢复而自动重新拉起 `smbd`。
 - 异常记录写入 `module.log`；Samba 标准输出与错误输出保留在 `runtime/log`。
-- 停止服务时会通过 pidfd 发送 SIGTERM，超时后发送 SIGKILL 并等待退出；覆盖 `smbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg`、`wsdd2`、原生/Java WSD 多播锁辅助进程和监听器，并清理已退出 Samba worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件。主界面的“停止 SMB 服务”和维护中心的“停止全部相关服务”执行同一完整流程；一次性通知辅助进程会在停止命令返回前完成或超时回收，不常驻。
+- 停止服务时会通过 pidfd 发送 SIGTERM，超时后发送 SIGKILL 并等待退出；覆盖 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg`、`wsdd2`、原生/Java WSD 多播锁辅助进程和监听器，并清理已退出 Samba worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件。主界面的“停止 SMB 服务”和维护中心的“停止全部相关服务”执行同一完整流程；一次性通知辅助进程会在停止命令返回前完成或超时回收，不常驻。
 - 系统通知默认关闭；开启后启动成功显示“SMB Server／正在运行”，停止后更新为“SMB Server／已停止”。每次发送都启动一次性 `app_process`，直接调用现有通知 Dex，使用独立会话并迁入根 cgroup，最多等待 3 秒，超时则回收，无常驻通知服务。
 - 关闭通知开关后不再发送新通知；已经显示的通知无法由现有 Dex 撤回，需要用户手动划掉。通知正文使用简体，标题为 `SMB Server`；通知渠道名为英文 `SMB Server`。
 - 没有常驻定时巡检。Samba 自身的连接与协议计时器仍可能使用 CPU／网络，不宣称整个服务零功耗。
@@ -509,6 +528,7 @@ uninstall.sh                     卸载清理
 module.prop                      模块信息
 sha256sum.txt                    发布包内文件哈希
 bin/smbd                         Samba 服务器
+bin/nmbd                         NetBIOS 名称/浏览服务（可选）
 bin/samba-dcerpcd                RPC 服务调度
 bin/rpcd_classic                 共享枚举等传统 RPC 服务
 bin/rpcd_lsad                    LSA／SAMR 等 RPC 服务
@@ -542,7 +562,7 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 ./native/wsdlock/build-native.ps1 -Ndk C:/path/to/android-ndk-r30
 ```
 
-本版重新编译范围包含 Rust 管理核心 `native/smbctl`、通知发送 Dex `native/notify`、WSD 发现组件 `native/wsdd2`、原生多播锁辅助 `native/wsdlock` 及其 Java 回退 Dex；模块入口脚本、WebUI、模块元数据也同步更新。`bin/` 下的五个 Samba ELF 复用原有预编译产物，没有重新编译 Samba。
+本测试版使用 Samba 4.25.3 源码重新编译 `smbd`、`nmbd`、四个 RPC 辅助程序和测试用 `smbclient`，模块只打包前六个服务器 ELF；同时更新 Rust 管理核心、WebUI、模块入口脚本和元数据。
 
 便携工具链统一放在共享的 `DSH-Tools` 目录（本机为 `D:\ETC\DSHWork\DSH-Tools`，用户级 `DSH_TOOLS` 指向该目录）。通知 Dex 使用该目录中的 JDK 17 与 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio：
 
@@ -552,17 +572,25 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 ./native/wsdlock/build.ps1 -Sdk $env:ANDROID_HOME
 ```
 
+Samba 4.25.3 构建示例（构建缓存放在工作目录，不写入工具目录）：
+
+```powershell
+. "$env:DSH_TOOLS\env.ps1"
+$env:DSH_SAMBA_BUILD_CACHE = "D:\ETC\DSHWork\Android-SMB-Server-Module\build-cache"
+./build/build.ps1 -DeviceSerial <ARM64 设备序列号>
+```
+
 重新打包：
 
 ```powershell
 python scripts/package_module.py
 ```
 
-输出到 `dist/SMB-Server-V0.6.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/SMB-Server-V0.7beta1.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 
-Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；仓库内的 `build/` 保留上游构建脚本和资料，但当前发布包中的 Samba ELF 是复用的预编译产物，不保证与仓库内所有构建资料一一对应。
+Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本测试版使用 Samba 4.25.3 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存可通过 `DSH_SAMBA_BUILD_CACHE` 指向工作目录，便携工具仍放在 `DSH-Tools`。
 
 ## 许可与第三方组件
 

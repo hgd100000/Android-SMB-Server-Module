@@ -24,8 +24,8 @@ export STRIP="bash $SAMBA_REPO/tools/samba_android/llvm-tool-wrapper.sh strip"
 export CFLAGS='-O2 -fPIE'
 export LDFLAGS='-pie'
 profile=${SAMBA_BUILD_PROFILE:-standard}
-targets=client/smbclient,smbd/smbd,nmbd/nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg,compile_et,asn1_compile
-server_targets='smbd/smbd nmbd/nmbd rpc_server/samba-dcerpcd rpc_server/rpcd_classic rpc_server/rpcd_lsad rpc_server/rpcd_winreg'
+targets=client/smbclient,smbd/smbd,nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg,compile_et,asn1_compile
+server_targets='smbd/smbd rpc_server/samba-dcerpcd rpc_server/rpcd_classic rpc_server/rpcd_lsad rpc_server/rpcd_winreg'
 if [ "$profile" = size ]; then
   export CFLAGS='-Os -fPIE -ffunction-sections -fdata-sections -flto=thin'
   export LDFLAGS='-pie -flto=thin'
@@ -87,7 +87,7 @@ if [ ! -f bin/.android-samba-server-configured ]; then
     --without-libarchive \
     --disable-python \
     --bundled-libraries=ALL --with-static-modules=ALL \
-    --nonshared-binary=client/smbclient,smbd/smbd,nmbd/nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg
+    --nonshared-binary=client/smbclient,smbd/smbd,nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg
   touch bin/.android-samba-server-configured
 fi
 
@@ -128,6 +128,17 @@ for target in $server_targets; do
   cp "$binary" "$SAMBA_OUT/${target##*/}"
   "$NDK_BIN/llvm-readelf.exe" -h -l -d -n "$binary" > "$SAMBA_OUT/${target##*/}-elf-static-check.txt"
 done
+# Samba declares the Waf target as 'nmbd', but its ELF is written under
+# source3/nmbd/nmbd. Copy it using the actual output path.
+binary="bin/default/source3/nmbd/nmbd"
+test -f "$binary"
+"$ANDROID_STRIP" --strip-unneeded "$binary"
+if "$NDK_BIN/llvm-readelf.exe" -l -d "$binary" | grep -Eq 'INTERP|NEEDED'; then
+  echo "ERROR: nmbd is not fully static" >&2
+  exit 1
+fi
+cp "$binary" "$SAMBA_OUT/nmbd"
+"$NDK_BIN/llvm-readelf.exe" -h -l -d -n "$binary" > "$SAMBA_OUT/nmbd-elf-static-check.txt"
 cp "$SMBCLIENT" "$SAMBA_OUT/smbclient"
 cp COPYING "$SAMBA_OUT/COPYING.txt"
 cp "$SAMBA_ANSWERS" "$SAMBA_OUT/cross-answers.txt"

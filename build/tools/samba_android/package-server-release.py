@@ -11,7 +11,7 @@ suffix = 'logfix3'
 if profile == 'size':
     out = root / 'dist/android-arm64-size'
     suffix = 'logfix3-lto'
-cache = Path(os.environ['USERPROFILE']) / 'SambaAndroidBuild'
+cache = Path(os.environ.get('DSH_SAMBA_BUILD_CACHE') or (Path(os.environ['USERPROFILE']) / 'SambaAndroidBuild'))
 version = (out / 'source-version.txt').read_text().strip()
 metadata = json.loads((out / 'build-metadata.json').read_text(encoding='utf-8'))
 if (metadata.get('ndk') != 'r30' or metadata.get('ndk_revision') != '30.0.16248370'

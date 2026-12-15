@@ -2,7 +2,7 @@
 
 本目录保存从第三方源码归档中提取的许可证原文，便于模块包和源码使用者核对。组件、版本和来源的完整说明见根目录 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
-- `third-party/samba/`：Samba 4.25.0 顶层及源码包内附带的组件许可证。
+- `third-party/samba/`：Samba 4.25.3 顶层及源码包内附带的组件许可证。
 - `third-party/gnutls/`：GnuTLS 3.8.13 的许可证及源码包内的内部组件许可证。
 - `third-party/gmp/`：GMP 6.3.0 许可证。
 - `third-party/nettle/`：Nettle 3.10.2 许可证。

@@ -8,9 +8,15 @@ if ($Props -notmatch 'Pkg.Revision\s*=\s*30\.') { throw 'Use NDK r30' }
 $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $Toolchain 'clang.exe'
 $env:RUSTFLAGS = '-C link-arg=--target=aarch64-linux-android28 -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'
 Push-Location (Join-Path $PSScriptRoot 'smbctl')
+$SavedErrorPreference = $ErrorActionPreference
 try {
+    $ErrorActionPreference = 'Continue'
     cargo build --offline --locked --release --target aarch64-linux-android
-    if ($LASTEXITCODE -ne 0) { throw 'Rust build failed' }
-} finally { Pop-Location }
+    $Code = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $SavedErrorPreference
+    Pop-Location
+}
+if ($Code -ne 0) { throw 'Rust build failed' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'smbctl/target/aarch64-linux-android/release/smbctl') -Destination (Join-Path $Root 'bin/smbctl')
 # Deliberately leaves smbd, RPC helpers and notification Dex unchanged.

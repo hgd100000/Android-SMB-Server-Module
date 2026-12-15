@@ -202,9 +202,12 @@ if log_patch not in dyntext:
 # The host generators and configure probes retain their own linking mode.
 waf_text = wafsamba.read_text(encoding="utf-8")
 static_anchor = "    # first create a target for building the object files for this binary\n"
-old_static_condition = "    if binname == 'client/smbclient':"
-static_condition = "    if binname in ('client/smbclient', 'smbd/smbd', 'samba-dcerpcd', 'rpcd_classic', 'rpcd_lsad', 'rpcd_winreg'):"
-waf_text = waf_text.replace(old_static_condition, static_condition)
+static_condition = "    if binname in ('client/smbclient', 'smbd/smbd', 'nmbd', 'samba-dcerpcd', 'rpcd_classic', 'rpcd_lsad', 'rpcd_winreg'):"
+for old_static_condition in (
+    "    if binname == 'client/smbclient':",
+    "    if binname in ('client/smbclient', 'smbd/smbd', 'samba-dcerpcd', 'rpcd_classic', 'rpcd_lsad', 'rpcd_winreg'):",
+):
+    waf_text = waf_text.replace(old_static_condition, static_condition)
 waf_text = waf_text.replace("pie_ldflags.extend(['-static', '-no-pie'])", "pie_ldflags.extend(['-static', '-no-pie', '-Wl,--gc-sections', '-Wl,--icf=safe'])")
 static_patch = static_condition + "\n        pie_ldflags = [flag for flag in pie_ldflags if flag != '-pie']\n        pie_ldflags.extend(['-static', '-no-pie', '-Wl,--gc-sections', '-Wl,--icf=safe'])\n\n" + static_anchor
 wafsamba.write_text(waf_text, encoding="utf-8")

@@ -296,6 +296,7 @@ impl App {
         if !binary.is_file() {
             return Err("缺少 bin/nmbd".into());
         }
+        fs::create_dir_all(self.rt.join("nmbd"))?;
         let log_path = self.rt.join("log/nmbd.log");
         let stdout = fs::OpenOptions::new()
             .create(true)

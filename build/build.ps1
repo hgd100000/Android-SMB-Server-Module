@@ -14,11 +14,11 @@ $OutputEncoding = $Utf8
 $env:PYTHONUTF8 = '1'
 $env:LC_ALL = 'C.UTF-8'
 $Repo = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Cache = Join-Path $env:USERPROFILE 'SambaAndroidBuild'
+$Cache = if ($env:DSH_SAMBA_BUILD_CACHE) { $env:DSH_SAMBA_BUILD_CACHE } else { Join-Path $env:USERPROFILE 'SambaAndroidBuild' }
 $Work = Join-Path $Cache 'work-r30-api28-ident-v1'
 $Tool = Join-Path $Cache 'toolchain'
 $NdkZip = Join-Path $Cache 'android-ndk-r30-windows.zip'
-$Ndk = Join-Path $Tool 'android-ndk-r30'
+$Ndk = if ($env:DSH_ANDROID_NDK) { $env:DSH_ANDROID_NDK } else { Join-Path $Tool 'android-ndk-r30' }
 $SourceRoot = Join-Path $Work 'src'
 $DepsRoot = Join-Path $Cache 'deps'
 $DepsSource = Join-Path $DepsRoot 'src-r30-api28'
@@ -32,15 +32,23 @@ if ($BuildProfile -eq 'size') {
     $SourceRoot = Join-Path $Work 'src'
     $OutDir = Join-Path $Repo 'dist\android-arm64-size'
 }
-$Adb = 'C:\platform-tools\adb.exe'
-$MsysBash = 'C:\msys64\usr\bin\bash.exe'
-$Gpg = 'C:\Program Files\Git\usr\bin\gpg.exe'
+$Adb = if ($env:DSH_ADB) { $env:DSH_ADB } else { 'C:\platform-tools\adb.exe' }
+$MsysRoot = if ($env:DSH_MSYS_ROOT) { $env:DSH_MSYS_ROOT } else { 'C:\msys64' }
+$MsysBash = if ($env:DSH_MSYS_BASH) { $env:DSH_MSYS_BASH } else { Join-Path $MsysRoot 'usr\bin\bash.exe' }
+$Gpg = if ($env:DSH_GPG) { $env:DSH_GPG } else { 'C:\Program Files\Git\usr\bin\gpg.exe' }
 $ExpectedNdkSha1 = '9bf167a1985fa7d4a036186b78f702eab9179408'
 $SambaSigningFingerprint = '81F5E2832BD2545A1897B713AA99442FB680B620'
 
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
-    & $Exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "Command failed ($LASTEXITCODE): $Exe $($Arguments -join ' ')" }
+    $SavedErrorPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $Exe @Arguments
+        $Code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $SavedErrorPreference
+    }
+    if ($Code -ne 0) { throw "Command failed ($Code): $Exe $($Arguments -join ' ')" }
 }
 
 function ConvertTo-MsysPath([string]$WindowsPath) {
@@ -52,7 +60,7 @@ function ConvertTo-MsysPath([string]$WindowsPath) {
     return '/' + $Matches[1].ToLowerInvariant() + '/' + $Matches[2]
 }
 
-if (-not (Test-Path $MsysBash)) { throw "MSYS2 not found at $MsysBash. Install MSYS2 first." }
+if (-not (Test-Path $MsysBash)) { throw "MSYS2 not found at $MsysBash. Set DSH_MSYS_ROOT or DSH_MSYS_BASH." }
 if (-not (Test-Path $Gpg)) { throw "Git for Windows GPG not found at $Gpg." }
 if (-not (Test-Path $Adb)) { throw "adb not found at $Adb. Install Android platform-tools." }
 New-Item -ItemType Directory -Force -Path $Cache,$Work,$Tool,$SourceRoot,$DepsRoot,$DepsSource,$OutDir | Out-Null
@@ -63,12 +71,12 @@ $HostGcc = Join-Path $Tool 'ucrt64\bin\x86_64-w64-mingw32-gcc.exe'
 if (-not (Test-Path $HostGcc)) {
     Write-Host '[1/6] Installing the MSYS2 UCRT64 host compiler...'
     $Ucrt = Join-Path $Repo '.build\msys-root\ucrt64'
-    if (-not (Test-Path $Ucrt)) { $Ucrt = 'C:\msys64\ucrt64' }
+    if (-not (Test-Path $Ucrt)) { $Ucrt = Join-Path $MsysRoot 'ucrt64' }
     if (-not (Test-Path $Ucrt)) {
         Invoke-Checked $MsysBash @('-lc','pacman -Sy --needed --noconfirm mingw-w64-ucrt-x86_64-gcc')
-        $Ucrt = 'C:\msys64\ucrt64'
+        $Ucrt = Join-Path $MsysRoot 'ucrt64'
     }
-    if (-not (Test-Path $Ucrt)) { throw 'MSYS2 did not install C:\msys64\ucrt64.' }
+    if (-not (Test-Path $Ucrt)) { throw "MSYS2 did not install $Ucrt." }
     Copy-Item -Recurse -Force $Ucrt (Join-Path $Tool 'ucrt64')
 }
 $HostGeneratorsReady = & $MsysBash -lc 'command -v flex >/dev/null 2>&1 && command -v bison >/dev/null 2>&1'
@@ -167,11 +175,23 @@ $DependencyKeyHomePosix = (ConvertTo-MsysPath $DependencyKeyHome)
 $DependencyKeyFile = Join-Path $Repo 'tools\samba_android\upstream-crypto-keys.asc'
 $DependencyKeyFilePosix = (ConvertTo-MsysPath $DependencyKeyFile)
 $DependencyFingerprints = @('343C2FF0FBEE5EC2EDBEF399F3599FF828C67298','5D46CB0F763405A7053556F47A75A648B3F9220C','E987AB7F7E89667776D05B3BB0E9DD20B29F1432')
-$ImportedFingerprints = (& $Gpg --batch --homedir $DependencyKeyHomePosix --with-colons --fingerprint --list-keys 2>$null | Where-Object { $_ -like 'fpr:*' } | ForEach-Object { ($_ -split ':')[9] })
+$SavedErrorPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    $ImportedFingerprints = @(& $Gpg --batch --homedir $DependencyKeyHomePosix --with-colons --fingerprint --list-keys 2>&1 | ForEach-Object { $_.ToString() } | Where-Object { $_ -like 'fpr:*' } | ForEach-Object { ($_ -split ':')[9] })
+} finally {
+    $ErrorActionPreference = $SavedErrorPreference
+}
 if (-not ($DependencyFingerprints | Where-Object { $ImportedFingerprints -contains $_ })) {
     Invoke-Checked $Gpg @('--batch','--homedir',$DependencyKeyHomePosix,'--import',$DependencyKeyFilePosix)
 }
-$ImportedFingerprints = (& $Gpg --batch --homedir $DependencyKeyHomePosix --with-colons --fingerprint --list-keys 2>$null | Where-Object { $_ -like 'fpr:*' } | ForEach-Object { ($_ -split ':')[9] })
+$SavedErrorPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    $ImportedFingerprints = @(& $Gpg --batch --homedir $DependencyKeyHomePosix --with-colons --fingerprint --list-keys 2>&1 | ForEach-Object { $_.ToString() } | Where-Object { $_ -like 'fpr:*' } | ForEach-Object { ($_ -split ':')[9] })
+} finally {
+    $ErrorActionPreference = $SavedErrorPreference
+}
 foreach ($ExpectedFingerprint in $DependencyFingerprints) {
     if ($ImportedFingerprints -notcontains $ExpectedFingerprint) { throw "Bundled upstream key fingerprint missing: $ExpectedFingerprint" }
 }
@@ -251,10 +271,16 @@ $AnswerFile = Join-Path $Cache "cross-answers-$Version-r30-api28.txt"
 # Bionic/Linux provides POSIX fcntl record locks. Samba's configure source
 # probe hits a Waf gccdeps path-index issue on Windows when including ../tests.
 $FcntlLockAnswer = 'Checking whether fcntl locking is available: OK'
-$CurrentAnswers = @(Get-Content -LiteralPath $AnswerFile -ErrorAction SilentlyContinue)
+# The 4.25.3 secure-mkstemp probe creates files under /tmp, which does not
+# exist on Android even though Bionic's mkstemp is O_EXCL and 0600.
+$SecureMkstempAnswer = 'Checking for HAVE_SECURE_MKSTEMP: OK'
+$CurrentAnswers = @(Get-Content -LiteralPath $AnswerFile -ErrorAction SilentlyContinue |
+    Where-Object { $_ -notlike 'Checking for HAVE_SECURE_MKSTEMP:*' })
 if ($CurrentAnswers -notcontains $FcntlLockAnswer) {
-    Add-Content -LiteralPath $AnswerFile -Value $FcntlLockAnswer -Encoding Ascii
+    $CurrentAnswers += $FcntlLockAnswer
 }
+$CurrentAnswers += $SecureMkstempAnswer
+Set-Content -LiteralPath $AnswerFile -Value $CurrentAnswers -Encoding Ascii
 $CryptoScript = Join-Path $Repo 'tools\samba_android\build-crypto.sh'
 $BashEnv = @{
     SAMBA_BUILD_ROOT = (ConvertTo-MsysPath $Source)

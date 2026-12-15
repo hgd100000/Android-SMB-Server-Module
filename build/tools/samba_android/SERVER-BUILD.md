@@ -1,12 +1,12 @@
 # Android Samba unified build kit (Windows local build)
 
 This is the single build kit for both smbclient and the Samba server/RPC tools.
-It contains one shared source/patch/build system, all six prebuilt ELF files,
+It contains one shared source/patch/build system, all seven prebuilt ELF files,
 upstream source archives, and historical test reports. Replace binaries in your own module manually.
 The old client packaging entry point forwards to this unified packager.
 
 ```powershell
-./build.ps1                     # all six ELF files
+./build.ps1                     # all seven ELF files
 ./build.ps1 -BuildScope client  # only smbclient, using the same build settings
 ```
 
@@ -36,8 +36,8 @@ The build only produces ELF binaries and build metadata. This kit contains no fl
 
 The server RPC helper directory is compiled as `/data/adb/modules/smbdwebui/bin` and its default log directory is `/data/adb/smbdwebui/runtime/log`. Your module must provide these paths or appropriate supported overrides. Replacing binaries alone does not update module shell scripts.
 
-The first run prepares MSYS2/NDK and source dependencies. Build cache lives at
-`%USERPROFILE%/SambaAndroidBuild`; the `work-r30-api28-ident-v1`, `deps/src-r30-api28`
+The first run prepares MSYS2/NDK and source dependencies. Build cache defaults to
+`%USERPROFILE%/SambaAndroidBuild` and can be relocated with `DSH_SAMBA_BUILD_CACHE`; the `work-r30-api28-ident-v1`, `deps/src-r30-api28`
 and `android-prefix-r30-api28` subdirectories isolate all target objects and
 static dependencies from earlier toolchains. No S: drive mapping is needed. Chinese paths
 are supported. `-Clean` rebuilds the selected source tree. An upstream release
@@ -51,7 +51,7 @@ Unused linker sections are removed with safe identical-code folding. ELF output
 is rejected if it contains PT_INTERP or DT_NEEDED. Dependencies and their pinned
 signature fingerprints are in `build.ps1`.
 
-The default is `-BuildProfile size -BuildScope all`, optimizing all six Samba
+The default is `-BuildProfile size -BuildScope all`, optimizing all seven Samba
 executables. For the client only, run `./build.ps1 -BuildScope client` (the size
 legacy client ZIP may use an older default; the unified script defaults to all).
 It builds Samba with `-Os -ffunction-sections -fdata-sections -flto=thin` in the
@@ -83,7 +83,7 @@ Samba is GPLv3-or-later; the complete upstream source archive plus these patch
 scripts are needed to reproduce these modified binaries. Dependency licenses
 must also accompany redistribution.
 
-The installed NDK is reused from `%USERPROFILE%/SambaAndroidBuild/toolchain/android-ndk-r30`. Its exact revision is checked. If absent, the official Windows archive is downloaded and its pinned SHA1 is verified.
+The installed NDK is reused from `DSH_ANDROID_NDK` when set, otherwise `%USERPROFILE%/SambaAndroidBuild/toolchain/android-ndk-r30`. Its exact revision is checked. If absent, the official Windows archive is downloaded and its pinned SHA1 is verified. MSYS2 can likewise be relocated with `DSH_MSYS_ROOT`.
 
 ## Static ELF identification with r30
 
