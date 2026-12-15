@@ -43,35 +43,35 @@
     Object.assign(I18N["zh-Hant"], {
         netbiosName:"WSD 設備名稱",
         wsdDiscovery:"Windows 網路探索（WSD）",
-        wsdDiscoveryDesc:"允許 Windows 10/11 在「網路」中發現此裝置。服務執行且開關開啟時會暫時持有 Wi‑Fi 多播接收鎖以接收探索封包；不修改系統 Wi‑Fi／網路設定，服務停止或關閉開關後釋放，可能略微增加 Wi‑Fi 喚醒耗電。不會啟用 NetBIOS 或 SMB1。"
+        wsdDiscoveryDesc:"允許 Windows 10/11 在「網路」中發現此裝置；服務停止或關閉開關後停止。"
     });
     Object.assign(I18N["zh-Hans"], {
         netbiosName:"WSD 设备名称",
         wsdDiscovery:"Windows 网络发现（WSD）",
-        wsdDiscoveryDesc:"允许 Windows 10/11 在“网络”中发现此设备。服务运行且开关开启时会临时持有 Wi‑Fi 多播接收锁以接收发现报文；不修改系统 Wi‑Fi／网络设置，服务停止或关闭开关后释放，可能略微增加 Wi‑Fi 唤醒耗电。不会启用 NetBIOS 或 SMB1。"
+        wsdDiscoveryDesc:"允许 Windows 10/11 在“网络”中发现此设备；服务停止或关闭开关后停止。"
     });
     Object.assign(I18N["en"], {
         netbiosName:"WSD device name",
         wsdDiscovery:"Windows network discovery (WSD)",
-        wsdDiscoveryDesc:"Allow Windows 10/11 to find this device under Network. While the service is running with this option on, it holds a Wi‑Fi multicast receive lock for discovery packets; it does not modify system Wi‑Fi/network settings and releases it when the service stops or the option is turned off. It may slightly increase Wi‑Fi wakeups. It does not enable NetBIOS or SMB1."
+        wsdDiscoveryDesc:"Allow Windows 10/11 to discover this device under Network. Discovery stops when the service stops or the switch is off."
     });
     Object.assign(I18N["zh-Hant"], {
-        deviceNameSync:"同步系統裝置名稱（DHCP 修復）",
-        deviceNameSyncDesc:"開啟後，每次開機、開啟此開關以及修改 WSD 裝置名稱時，都會把自訂的 WSD 名稱同步到系統裝置名稱與 ColorOS 的 DHCP 名稱屬性；預設名稱 ANDROIDSMB 不修改，個別項目不存在或寫入失敗只報錯，不會中斷其餘同步。修改後請關閉再開啟一次 Wi‑Fi，讓路由器顯示新名稱。",
+        deviceNameSync:"同步系統裝置名稱（DHCP）",
+        deviceNameSyncDesc:"開啟後，開機或修改 WSD 名稱時同步系統裝置名稱；預設名稱不修改。修改後請重新開關一次 Wi‑Fi。",
         deviceNameSynced:"裝置名稱已同步，請關閉再開啟一次 Wi‑Fi 讓新名稱生效。",
         deviceNameInvalid:"WSD 裝置名稱只能使用英文字母、數字與連字號，且不能以連字號開頭或結尾；系統裝置名稱未修改。",
         deviceNameSyncFailed:"WSD 名稱已儲存，但同步系統裝置名稱失敗，請查看日誌。"
     });
     Object.assign(I18N["zh-Hans"], {
-        deviceNameSync:"同步系统设备名称（DHCP 修复）",
-        deviceNameSyncDesc:"开启后，每次开机、开启该开关以及修改 WSD 设备名称时，都会把自定义的 WSD 名称同步到系统设备名称与 ColorOS 的 DHCP 名称属性；默认名称 ANDROIDSMB 不修改，个别项目不存在或写入失败只报错，不会中断其余同步。修改后请关闭再打开一次 Wi‑Fi，让路由器显示新名称。",
+        deviceNameSync:"同步系统设备名称（DHCP）",
+        deviceNameSyncDesc:"开启后，开机或修改 WSD 名称时同步系统设备名称；默认名称不修改。修改后请重新开关一次 Wi‑Fi。",
         deviceNameSynced:"设备名称已同步，请关闭再打开一次 Wi‑Fi 使新名称生效。",
         deviceNameInvalid:"WSD 设备名称只能使用英文字母、数字和连字符，且不能以连字符开头或结尾；系统设备名称未修改。",
         deviceNameSyncFailed:"WSD 名称已保存，但同步系统设备名称失败，请查看日志。"
     });
     Object.assign(I18N["en"], {
-        deviceNameSync:"Sync system device name (DHCP fix)",
-        deviceNameSyncDesc:"When enabled, the custom WSD name is synced at boot, when this switch is enabled, and whenever the WSD name changes, to the system device name and ColorOS DHCP name. The default name ANDROIDSMB is not applied. A missing or failed vendor-specific value is reported without stopping the remaining sync. Turn Wi‑Fi off and on again after a change so the router shows the new name.",
+        deviceNameSync:"Sync system device name (DHCP)",
+        deviceNameSyncDesc:"Sync the system device name at boot and when the WSD name changes. The default name is not applied. Toggle Wi‑Fi after changing it.",
         deviceNameSynced:"Device name synced. Turn Wi‑Fi off and on once for the new name to take effect.",
         deviceNameInvalid:"The WSD device name may contain only ASCII letters, digits, and hyphens, and cannot start or end with a hyphen. The system name was not changed.",
         deviceNameSyncFailed:"The WSD name was saved, but syncing the system device name failed. Check the log."

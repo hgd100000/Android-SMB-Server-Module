@@ -19,20 +19,17 @@
 
 ## v0.6（2026-12-15，本地开发）主要改动
 
-- 新增 WebUI 开关“同步系统设备名称（DHCP 修复）”，默认关闭；只在 WSD 设备名为自定义名称时生效，默认名称 `ANDROIDSMB` 不修改任何系统设备名称。
-- 开启后，每次开机以及手动修改 WSD 设备名称／打开该开关时同步一次：`Settings.Global.revise_device_name`（系统设置里的手机名称）、`global device_name`、`ro.vendor.oplus.market.enname` 和旧版脚本使用的 `net.hostname`。
-- 不预先判断 ColorOS 或跳过项目：三个设备名称值都会直接尝试写入，个别项目不存在或写入失败只记录日志，不会终止其余同步。
-- 开机同步会等待 `sys.boot_completed`、延时 3 秒并确认 Settings 服务可读取设备名称，避免修改时机过早；修改名称后 WebUI 会提示开关一次 Wi-Fi。
-- v0.6 暂不加入 MIUI/HyperOS 专用适配。
+- 新增 WebUI 开关“同步系统设备名称（DHCP）”，默认关闭；仅自定义 WSD 名称时生效，默认名称 `ANDROIDSMB` 不修改。
+- 开机及修改 WSD 名称／打开开关时同步系统设置名称、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；单项失败不中止。
+- 开机同步等待系统启动与 Settings 就绪；WebUI 修改后提示重连 Wi‑Fi。
 - 模块版本 `v0.6`（`versionCode 63`），Rust 管理核心 `0.6.0`。
 
 ## v0.5（2026-12-15）主要改动
 
-- 新增 Windows 网络发现（WSD）：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
+- 新增 Windows 网络发现（WSD）：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`。
 - Android 10～17 使用原生 `smbwsdlock` Binder 辅助进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生启动失败时回退到 `smbwsdlock.dex`。
 - 开机自启支持等待模式：刚开机没有可信局域网或共享存储尚未解锁时保持等待，网络出现且存储解锁后自动启动；等待期间关闭 `AUTO_START` 或手动停止会取消。
 - 在 KernelSU（Android 17）与 APatch（Android 14）上完成真机验证；APatch 管理器的 WebUI 入口尚未实际打开验证。
-- WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”，不再宣传 NetBIOS 功能。
 - 修复安装和热更新时 `bin/wsdd2` 未设置可执行权限，导致服务启动检查失败的问题。
 - 卸载改为清理全部模块数据（含配置、密码哈希、Samba 运行时与日志），并清除模块通知/通知频道。
 - 修正 WebUI 中“强制停止 smbd”的不准确文案；补充 Wi‑Fi 多播锁对系统设置和耗电影响的说明。
@@ -89,7 +86,7 @@
 - 支持 Guest 匿名模式与账号密码模式。
 - 密码只保存 NT Hash，不将明文写入 `config.conf`。
 - 支持自定义端口、WSD 设备名称与 Workgroup。
-- 可选同步系统设备名称（DHCP 修复）；默认关闭，只同步自定义的 WSD 设备名称。
+- 可选同步系统设备名称（DHCP）；默认关闭，只同步自定义的 WSD 设备名称。
 - 内置 `wsdd2`，支持 Windows 10/11 通过 WSD 在局域网“网络”中发现本设备。
 - 支持设置 SMB2/SMB3 最低与最高协议。
 - LAN Guard：只在可信局域网接口上启动服务。
@@ -233,7 +230,7 @@ SHARE_1_PATH=/storage/emulated/0
 SHARE_1_READ_ONLY=0
 ```
 
-`NETBIOS_NAME` 是保留的兼容配置键，同时用于 Samba `netbios name` 和 WSD 显示名。模块不运行 `nmbd`，并在生成的 Samba 配置中固定 `disable netbios = yes`；WebUI 已将标签改为“WSD 设备名称”。
+`NETBIOS_NAME` 是保留的旧配置键，现在用于 WSD/设备名称；WebUI 中显示为“WSD 设备名称”。
 
 建议首次使用时：
 
@@ -307,10 +304,10 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 | 自动加入当前 IPv4 | 从可信 LAN 接口读取 IPv4／CIDR |
 | 只绑定指定接口 | 将 `smbd` 限制在生成的 interfaces 列表 |
 | 额外 interfaces／CIDR | 指定当前可信 LAN 的接口名称或手机地址；使用内核回报的实际 CIDR，忽略不存在的地址 |
-| WSD 设备名称 | 兼容键 `NETBIOS_NAME`；用于 WSD 发现显示名和 Samba `netbios name`，不启用 NetBIOS |
+| WSD 设备名称 | 用于 WSD 发现和设备名称；旧配置键为 `NETBIOS_NAME` |
 | Workgroup | SMB Workgroup 名称 |
-| Windows 网络发现（WSD） | 启用 wsdd2，使 Windows 10/11 能在“网络”中发现设备；不启用 NetBIOS 或 SMB1 |
-| 同步系统设备名称（DHCP 修复） | 默认关闭；WSD 名称为自定义名称时同步系统设置、全局设备名称、ColorOS 属性和 `net.hostname` |
+| Windows 网络发现（WSD） | 启用 wsdd2，使 Windows 10/11 能在“网络”中发现设备 |
+| 同步系统设备名称（DHCP） | 默认关闭；仅自定义 WSD 名称时同步系统设备名称 |
 
 不接受 `0.0.0.0/0` 作为额外绑定；填入手机地址但掩码不匹配时，会使用当前实际掩码。没有可绑定的可信局域网时，不会只靠短暂出现的 PID 回报启动成功。
 
@@ -320,34 +317,20 @@ WebUI 设置会实时保存。服务运行中修改共享、共享名称或路�
 
 ## Windows 网络发现（WSD）
 
-Windows 10/11 资源管理器“网络”视图使用 WS-Discovery，不依赖本模块关闭的 NetBIOS。本版内置 `wsdd2`，并在 WebUI 的“协议与接口”中提供 `WSD_ENABLED` 开关（默认开启）。
+内置 `wsdd2`；WebUI 的“协议与接口”中 `WSD_ENABLED` 默认开启，Windows 10/11 可在“网络”中发现本机。
 
-- WSD 使用兼容键 `NETBIOS_NAME` 作为设备显示名称、`WORKGROUP` 作为组名；不会改变 `disable netbios = yes`，也不会启用 SMB1。
-- WSD 使用 UDP/TCP 3702；同时提供 LLMNR（UDP/TCP 5355）。服务只绑定当前首个可信局域网接口。
-- Windows 端需要开启网络发现，并使用专用网络配置；手机和 Windows 客户端必须在同一子网。
-- Android 10～17 使用原生 `bin/smbwsdlock` 持有 Wi‑Fi 多播锁，实测 PSS 约 0.9 MB；Android 9 或原生启动失败时回退到 `bin/smbwsdlock.dex`/app_process。状态 JSON 会报告 `wsdLockRunning` 与 `wsdLockMode`（`native`/`java`）。
-- Wi‑Fi 多播锁只改变系统对组播帧的接收过滤，不会修改 Wi‑Fi 开关、已保存网络、IP/DHCP、代理、VPN 或其他持久系统设置，也不是 WifiLock/CPU WakeLock；持有期间可能增加少量 Wi‑Fi 唤醒和耗电。建议不需要网络发现时关闭 WSD；停止服务或关闭 WSD 后辅助进程退出，多播锁随之释放。
-- 原生辅助进程仅在 SMB 服务运行且 WSD 开启时存在；不需要网络发现时可在 WebUI 关闭 WSD 开关。
-- 部分 Android ROM 或省电模式仍可能限制多播或后台进程；如无法发现，可直接使用 `\\<手机IP>\InternalStorage`。
+- 使用 `NETBIOS_NAME` 作为设备名、`WORKGROUP` 作为组名；WSD 使用 UDP/TCP 3702，并同时提供 LLMNR（UDP/TCP 5355）。
+- 仅绑定当前首个可信局域网接口；Windows 端需开启网络发现并使用专用网络。
+- 服务运行且 WSD 开启时会持有 Wi‑Fi 多播锁，停止或关闭后释放；可能略微增加耗电。无法发现时可使用 `\\<手机IP>\InternalStorage`。
 
-## 同步系统设备名称（DHCP 修复）
+## 同步系统设备名称（DHCP）
 
-WebUI 的“协议与接口”中提供“同步系统设备名称（DHCP 修复）”开关，默认关闭。开启后，只有 WSD 设备名称不是默认值 `ANDROIDSMB` 时才会修改系统设备名称；全新安装或使用默认名称时不会触碰系统设置。
+WebUI 的“协议与接口”中提供“同步系统设备名称（DHCP）”开关，默认关闭。开启后，只有 WSD 设备名称不是默认值 `ANDROIDSMB` 时才会修改系统设备名称。
 
-同步对象：
-
-- `Settings.Global.revise_device_name`：ColorOS 设置界面里的手机名称；所有系统都会直接尝试写入，失败不中断。
-- `global device_name`：Android 全局设备名称；不同版本 ColorOS 的 DHCP 可能读取系统设置名称或该值。
-- `ro.vendor.oplus.market.enname`：ColorOS 16 后期及当前版本 DHCP 使用的名称；不判断属性是否存在，直接尝试写入。
-- `net.hostname`：旧脚本使用的兼容项。
-
-触发时机：
-
-- 开机：后台同步进程等待 `sys.boot_completed=1`，延时 3 秒，并确认 Settings 服务能读取 `global device_name` 后再执行；即使 `AUTO_START=0` 也会执行。
-- WebUI 修改 WSD 设备名称，或从关闭切换为开启该开关：立即执行并显示“请关闭再打开一次 Wi‑Fi”的提示。
-- 关闭该开关后不再修改系统设备名称；不会自动恢复之前改过的名称。
-
-WSD 设备名称必须是 1～63 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾；否则会跳过系统设备名称同步并显示提示。写入不存在的设置项或属性只可能返回错误，不会中止其他项目的同步。不同 ColorOS 版本的 DHCP 读取路径可能不同，模块不依赖版本判断，而是同时同步上述各项。修改系统设备名称后需要重新连接 Wi‑Fi，路由器和 DHCP 才会重新上报新名称。v0.6 暂未加入 MIUI/HyperOS 专用适配。
+- 写入 `Settings.Global.revise_device_name`（系统设置里的手机名称）、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；不存在的项只报错，不中止其他写入。
+- 开机完成并等 Settings 就绪后同步一次；修改 WSD 名称或打开开关时立即同步。
+- 修改后需重连一次 Wi‑Fi，DHCP 才会刷新；关闭开关不会恢复已改名称。
+- WSD 名称限 1～63 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾。
 
 ## Windows 目录刷新
 

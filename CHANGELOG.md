@@ -2,13 +2,9 @@
 
 > 本版本暂未发布；以下为本地开发记录。v0.5 的发布资产和 `update.json` 保持不变。
 
-- 新增 WebUI 开关“同步系统设备名称（DHCP 修复）”，默认关闭；仅在 WSD 设备名为自定义名称时生效，默认名称 `ANDROIDSMB` 不修改系统设备。
-- 开启后，在每次开机以及手动修改 WSD 设备名称、打开该开关时同步一次：`Settings.Global.revise_device_name`、`global device_name`、`ro.vendor.oplus.market.enname` 和旧脚本使用的 `net.hostname`。
-- 不预先判断或跳过 ColorOS 专属项：所有目标都会直接尝试写入；个别设置项或属性不存在、写入失败只记录错误，不会终止后续同步。
-- 开机同步会等待 `sys.boot_completed` 后延时 3 秒，并确认 Settings 服务可读取 `global device_name` 再执行；即使 `AUTO_START=0` 也会同步。
-- WebUI 修改名称后立即同步，并提示关闭再打开一次 Wi‑Fi；默认名称和关闭开关时不修改系统设备名称。
-- WSD 设备名称必须是 1～63 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾；不符合时不修改系统设备名称并提示。
-- v0.6 暂不加入 MIUI/HyperOS 专用适配。
+- 新增 WebUI 开关“同步系统设备名称（DHCP）”，默认关闭；仅自定义 WSD 名称时生效，默认名称不修改。
+- 开机及修改 WSD 名称／打开开关时同步 `Settings.Global.revise_device_name`、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；单项失败不中止后续写入。
+- 开机同步等待 `sys.boot_completed` 与 Settings 就绪；WebUI 修改后提示重连 Wi‑Fi；WSD 名称限 1～63 位 ASCII 字母、数字或连字符，不能以连字符开头或结尾。
 - 模块版本调整为 `v0.6`（`versionCode 63`）；Rust 管理核心调整为 `0.6.0`。
 
 # v0.5（2026-12-15）
@@ -17,7 +13,7 @@
 
 - 新增 `THIRD_PARTY_NOTICES.md` 和 `licenses/`，整理 Samba、构建依赖、Rust 依赖、原上游项目和通知组件的许可证与来源。
 - 仓库级许可表述改用 GPLv3；保留上游 Rust 组件原有的 `GPL-3.0-or-later` 声明。
-- 新增 Windows 网络发现（WSD）支持：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`，不启用 NetBIOS 或 SMB1。
+- 新增 Windows 网络发现（WSD）支持：内置 `wsdd2`，WebUI 增加 `WSD_ENABLED` 开关；WSD 设备名称沿用兼容键 `NETBIOS_NAME`。
 - Android 10～17 使用原生 `smbwsdlock` 进程持有 Wi‑Fi `MulticastLock`（实测 PSS 约 0.9 MB）；Android 9 或原生失败时回退 `smbwsdlock.dex`/app_process（约 48 MB）。
 - 开机自启改为等待模式：刚开机没有可信局域网或共享存储尚未解锁时保持等待，网络出现且存储解锁后自动启动；等待期间关闭 `AUTO_START` 或手动停止会取消。
 - 在 APatch（Android 14／OnePlus 8T）验证模块安装、服务、CLI、原生多播锁、WSD 发现和开机等待；APatch 模块列表识别到 WebUI（`web=true`），但页面未实际打开验证。
@@ -25,7 +21,6 @@
 - WebUI 的“强制停止 smbd”改为“停止全部相关服务”，明确其与主停止流程都会停止 `smbd`、RPC、WSD 发现、多播锁和监听器；WSD 文案说明多播锁不修改系统 Wi‑Fi/网络设置且停止后释放，但可能略增唤醒耗电。
 - 停止流程清理 Samba 已退出 worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件，避免多次启停后持续累积。
 - 清理已停用的 `notify.sh`、注释掉的旧启动/监听逻辑及失效代码注释；模块包不再包含该脚本，通知仍由 `smbctl` 直接调用 Dex。
-- WebUI 将“NetBIOS / WSD 名称”改为“WSD 设备名称”；保留内部兼容键 `NETBIOS_NAME`，不启用 NetBIOS 功能。
 - 项目/GitHub 仓库更名为 `Android-SMB-Server-Module`；后续 ZIP 文件使用 `SMB-Server-V{版本}.zip` 命名。
 - 修复安装/热更新时 `bin/wsdd2` 未设置可执行权限，导致 `smbctl` 启动检查失败的问题。
 - 模块版本调整为 `v0.5`（`versionCode 62`）；Rust 管理核心调整为 `0.5.0`。

@@ -68,7 +68,7 @@ Rust 依赖的许可证文件保留在 `native/smbctl/vendor/<crate>/` 中；从
 - 源码镜像：https://github.com/Asuswrt-Merlin/wsdd2 （固定提交 `6a920894a42dd031e26c4516a65d73766b14d50b`）。
 - 许可证：**GPL-3.0-only**；源码和许可证位于 `native/wsdd2/`。
 - 构建脚本：`native/wsdd2/build.ps1`，使用 Android NDK r30 API 28 生成 ARM64 动态可执行文件 `bin/wsdd2`。
-- wsdd2 用于 Windows 10/11 的 WSD 网络发现，并同时提供 LLMNR 名称解析；不启用 NetBIOS 或 SMB1。
+- wsdd2 用于 Windows 10/11 的 WSD 网络发现，并同时提供 LLMNR 名称解析。
 
 ## 7. 源码与发布说明
 
