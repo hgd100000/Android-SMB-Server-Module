@@ -1,6 +1,8 @@
 mod config;
 mod device_name;
+mod fuse_refresh;
 mod logs;
+mod media_scan;
 mod os;
 mod password;
 mod storage;
@@ -43,6 +45,7 @@ fn render_template(template: &str, values: &[(&str, String)]) -> Result<String> 
     Ok(out)
 }
 
+#[derive(Clone)]
 struct App {
     module: PathBuf,
     data: PathBuf,
@@ -359,6 +362,7 @@ impl App {
                 s.replace(['\n', '\r'], " ")
             );
         }
+        logs::cap_runtime(&self.rt);
     }
     fn notify_state(&self, c: &Config, running: bool) {
         if c["NOTIFY_ENABLED"] != "1" {
@@ -440,11 +444,15 @@ impl App {
     fn share_paths(&self, c: &Config) -> Result<Vec<String>> {
         Ok(config::shares(c)?
             .into_iter()
+            .filter(|share| share.enabled)
             .map(|share| share.path)
             .collect())
     }
     fn shares_ready(&self, c: &Config) -> Result<bool> {
-        Ok(config::shares(c)?.iter().all(|share| storage::ready(&share.path)))
+        Ok(config::shares(c)?
+            .iter()
+            .filter(|share| share.enabled)
+            .all(|share| storage::ready(&share.path)))
     }
     fn detach_current(&self) {
         if os::detach_self().is_empty() {
@@ -530,7 +538,12 @@ impl App {
     fn status(&self) -> Result<serde_json::Value> {
         let c = self.load()?;
         let share_list = config::shares(&c)?;
-        let first = share_list.first().ok_or("配置中没有共享")?;
+        let first = share_list
+            .iter()
+            .find(|share| share.enabled)
+            .or_else(|| share_list.first())
+            .ok_or("配置中没有共享")?;
+        let active_share_count = share_list.iter().filter(|share| share.enabled).count();
         let n = os::network()?;
         let ps = self.pids()?;
         let running = self.ready_with(&c, &n, &ps);
@@ -560,11 +573,20 @@ impl App {
                     "path": share.path.clone(),
                     "effectivePath": self.effective_path(&share.path),
                     "readOnly": read_only,
-                    "addresses": share_addresses(&share.name)
+                    "enabled": if share.enabled { "1" } else { "0" },
+                    "addresses": if share.enabled {
+                        share_addresses(&share.name)
+                    } else {
+                        String::new()
+                    }
                 })
             })
             .collect::<Vec<_>>();
-        let addresses = share_addresses(&first.name);
+        let addresses = if first.enabled {
+            share_addresses(&first.name)
+        } else {
+            String::new()
+        };
         let first_read_only = if first.read_only { "1" } else { "0" };
         Ok(serde_json::json!({
             "running": running,
@@ -577,6 +599,7 @@ impl App {
             "effectiveSharePath": self.effective_path(&first.path),
             "shareName": first.name.clone(),
             "shareCount": share_list.len(),
+            "activeShareCount": active_share_count,
             "shares": shares,
             "readOnly": first_read_only,
             "guest": c["AUTH_MODE"]=="guest",
@@ -626,9 +649,14 @@ impl App {
         } else {
             "已停止"
         };
+        let active_count = s["activeShareCount"].as_u64().unwrap_or(0);
+        let share_desc = if active_count == 0 {
+            "无启用共享"
+        } else {
+            s["sharePath"].as_str().unwrap_or("")
+        };
         let desc = format!(
-            "description=状态：{state}｜分享：{}｜地址：{}｜模式：{}",
-            s["sharePath"].as_str().unwrap_or(""),
+            "description=状态：{state}｜分享：{share_desc}｜地址：{}｜模式：{}",
             s["addresses"].as_str().unwrap_or(""),
             s["authLabel"].as_str().unwrap_or("")
         );
@@ -666,7 +694,10 @@ impl App {
             return Err("AUTH_PASSWORD_REQUIRED".into());
         }
         self.usermap(c)?;
-        let shares = config::shares(c)?;
+        let shares = config::shares(c)?
+            .into_iter()
+            .filter(|share| share.enabled)
+            .collect::<Vec<_>>();
         // Android's /sdcard alias may be dangling during early boot even while
         // the backing /data/media/0 directory is already available.
         let mut prepared = Vec::with_capacity(shares.len());
@@ -1122,6 +1153,10 @@ impl App {
             }
             "boot" => {
                 self.clean_legacy_watch_lock();
+                {
+                    let _lock = self.lock()?;
+                    self.prepare_logs()?;
+                }
                 if let Err(error) = self.spawn_device_name_boot() {
                     self.log(&format!("设备名称同步启动失败：{error}"));
                 }
@@ -1135,10 +1170,6 @@ impl App {
                     return Ok(());
                 }
                 self.selfcheck()?;
-                {
-                    let _lock = self.lock()?;
-                    self.prepare_logs()?;
-                }
                 self.wait_boot()?;
                 let _lock = self.lock()?;
                 let mut c = self.load()?;

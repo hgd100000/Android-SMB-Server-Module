@@ -367,6 +367,7 @@ input:checked + .slider:before { transform: translateX(20px); }
     border-bottom: none;
 }
 .share-status-item .kv { margin: 3px 0; }
+.share-status-item.disabled { opacity: .65; }
 .share-status-item .mono {
     white-space: pre-wrap;
     word-break: break-word;

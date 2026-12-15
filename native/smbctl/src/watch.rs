@@ -1,10 +1,10 @@
-use crate::{config, os, storage, App, Result};
+use crate::{config, fuse_refresh, media_scan, os, storage, App, Result};
 use std::{
     collections::VecDeque,
     fs,
     os::fd::AsRawFd,
     os::unix::process::CommandExt,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
@@ -180,6 +180,7 @@ pub fn run(a: &App) -> Result<()> {
     let ce = storage::Events::new(&a.share_paths(&a.load()?)?)?;
     let net = os::netlink()?;
     let changes = os::inotify(&[&a.data])?;
+    let refresh = os::inotify(&[Path::new("/data/media/0")])?;
     unsafe {
         libc::pthread_sigmask(libc::SIG_UNBLOCK, &signal_mask, std::ptr::null_mut());
     }
@@ -191,6 +192,13 @@ pub fn run(a: &App) -> Result<()> {
     )?;
     let _pid_file = PidFile(pid_path);
     a.log("WATCH 启动：rtnetlink + inotify + pidfd + CE 属性事件；无周期定时器");
+    if fuse_refresh::supported() {
+        a.log("FUSE 修复：启用");
+    } else {
+        a.log("FUSE 修复：跳过（当前挂载不是 FUSE）");
+    }
+    fuse_refresh::refresh_existing_root(a);
+    media_scan::spawn(a.clone());
 
     let mut signature = String::new();
     let mut failures = 0u32;
@@ -356,6 +364,11 @@ pub fn run(a: &App) -> Result<()> {
             events: libc::POLLIN,
             revents: 0,
         });
+        p.push(libc::pollfd {
+            fd: refresh.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        });
         let remaining = |deadline: Instant| -> i32 {
             deadline
                 .saturating_duration_since(Instant::now())
@@ -407,6 +420,9 @@ pub fn run(a: &App) -> Result<()> {
         if !wsd_lock_children.is_empty() && p.get(6).is_some_and(|p| p.revents != 0) {
             a.log("WSD 多播锁已退出，等待协调重启");
             force = true;
+        }
+        if p.get(7).is_some_and(|p| p.revents != 0) {
+            fuse_refresh::process(a, &refresh);
         }
         if p[0].revents != 0 || p[1].revents != 0 {
             // One bounded coalescing window per burst. It cannot be extended by event storms.

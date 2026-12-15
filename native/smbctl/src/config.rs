@@ -13,6 +13,7 @@ pub struct Share {
     pub name: String,
     pub path: String,
     pub read_only: bool,
+    pub enabled: bool,
 }
 
 pub const DEFAULT_SHARE_NAME: &str = "InternalStorage";
@@ -44,6 +45,7 @@ fn default_shares() -> Vec<Share> {
         name: DEFAULT_SHARE_NAME.into(),
         path: DEFAULT_SHARE_PATH.into(),
         read_only: false,
+        enabled: true,
     }]
 }
 
@@ -55,7 +57,7 @@ fn is_legacy_share_key(key: &str) -> bool {
     matches!(key, "SHARE_NAME" | "SHARE_PATH" | "READ_ONLY")
 }
 
-/// Numbered share keys are SHARE_<index>_NAME|PATH|READ_ONLY.
+/// Numbered share keys are SHARE_<index>_NAME|PATH|READ_ONLY|ENABLED.
 fn share_key(key: &str) -> Option<(usize, &'static str)> {
     let rest = key.strip_prefix("SHARE_")?;
     let (index, field) = rest.split_once('_')?;
@@ -70,6 +72,7 @@ fn share_key(key: &str) -> Option<(usize, &'static str)> {
         "NAME" => "NAME",
         "PATH" => "PATH",
         "READ_ONLY" => "READ_ONLY",
+        "ENABLED" => "ENABLED",
         _ => return None,
     };
     Some((index, field))
@@ -111,10 +114,19 @@ pub fn shares(c: &Config) -> Result<Vec<Share>> {
             "1" => true,
             _ => return Err(format!("SHARE_{i}_READ_ONLY 必须是 0 或 1").into()),
         };
+        let enabled = match c
+            .get(&format!("SHARE_{i}_ENABLED"))
+            .map(String::as_str)
+        {
+            None | Some("1") => true,
+            Some("0") => false,
+            Some(_) => return Err(format!("SHARE_{i}_ENABLED 必须是 0 或 1").into()),
+        };
         out.push(Share {
             name,
             path,
             read_only,
+            enabled,
         });
     }
     Ok(out)
@@ -133,6 +145,10 @@ fn write_shares(c: &mut Config, list: &[Share]) -> Result<()> {
         c.insert(
             format!("SHARE_{n}_READ_ONLY"),
             if share.read_only { "1" } else { "0" }.into(),
+        );
+        c.insert(
+            format!("SHARE_{n}_ENABLED"),
+            if share.enabled { "1" } else { "0" }.into(),
         );
     }
     Ok(())
@@ -210,6 +226,7 @@ pub fn parse(s: &str) -> Result<Config> {
                 Some("1") => true,
                 Some(_) => return Err("READ_ONLY 必须是 0 或 1".into()),
             },
+            enabled: true,
         }]
     } else {
         default_shares()
@@ -379,7 +396,7 @@ pub fn update(c: &mut Config, args: &[String]) -> Result<()> {
             if index == 0 || index > MAX_SHARES {
                 return Err("共享编号无效".into());
             }
-            if field=="READ_ONLY" && !matches!(v, "0" | "1") {
+            if matches!(field, "READ_ONLY" | "ENABLED") && !matches!(v, "0" | "1") {
                 return Err(format!("{k} 必须是 0 或 1").into());
             }
             c.insert(k.into(), v.into());
@@ -462,6 +479,10 @@ pub fn save(p: &Path, c: &Config) -> Result<()> {
             "SHARE_{n}_READ_ONLY={}\n",
             if share.read_only { "1" } else { "0" }
         ));
+        s.push_str(&format!(
+            "SHARE_{n}_ENABLED={}\n",
+            if share.enabled { "1" } else { "0" }
+        ));
     }
     if let Some(v) = c.get("MT_COMPAT_MODE") {
         s.push_str(&format!("MT_COMPAT_MODE={v}\n"));
@@ -484,9 +505,44 @@ mod tests {
             vec![Share {
                 name: DEFAULT_SHARE_NAME.into(),
                 path: DEFAULT_SHARE_PATH.into(),
-                read_only: false
+                read_only: false,
+                enabled: true
             }]
         );
+    }
+
+    #[test]
+    fn share_enabled_defaults_true_and_can_be_saved_disabled() {
+        let c = parse(
+            "SHARE_COUNT=2\n\
+             SHARE_1_NAME=InternalStorage\n\
+             SHARE_1_PATH=/storage/emulated/0\n\
+             SHARE_1_READ_ONLY=0\n\
+             SHARE_2_NAME=Root\n\
+             SHARE_2_PATH=/\n\
+             SHARE_2_READ_ONLY=1\n\
+             SHARE_2_ENABLED=0\n",
+        )
+        .unwrap();
+        let list = shares(&c).unwrap();
+        assert!(list[0].enabled);
+        assert!(!list[1].enabled);
+        assert!(list[1].read_only);
+        let mut updated = c.clone();
+        update(&mut updated, &["SHARE_2_ENABLED=1".into()]).unwrap();
+        assert!(shares(&updated).unwrap()[1].enabled);
+        assert!(parse(
+            "SHARE_COUNT=1\n\
+             SHARE_1_NAME=Test\n\
+             SHARE_1_PATH=/storage/emulated/0\n\
+             SHARE_1_READ_ONLY=0\n\
+             SHARE_1_ENABLED=yes\n"
+        )
+        .is_err());
+        let mut legacy = parse("SHARE_NAME=Legacy\nSHARE_PATH=/sdcard/Legacy\n").unwrap();
+        assert!(shares(&legacy).unwrap()[0].enabled);
+        update(&mut legacy, &["SHARE_1_ENABLED=0".into()]).unwrap();
+        assert!(!shares(&legacy).unwrap()[0].enabled);
     }
 
     #[test]

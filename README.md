@@ -2,9 +2,9 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v0.7`
-- versionCode：`64`
-- Rust 管理核心：`0.7.0`
+- 当前版本：`v0.8`
+- versionCode：`65`
+- Rust 管理核心：`0.8.0`
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
 - 架构：`arm64-v8a`
@@ -16,6 +16,18 @@
 ## 维护说明
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
+
+## v0.8（2026-12-16）主要改动
+
+- 修复 Android 17 下经 SMB 写入根目录后，`/storage/emulated/0` 显示 0 字节的问题：watcher 在根目录文件关闭后用硬链接加 FUSE 原子替换刷新属性；服务启动时会扫描并修复已经存在的错误文件。
+- 修复 SMB 删除文件后 FUSE 仍显示旧文件、MediaStore 仍有旧记录的问题：删除事件会清除 FUSE ghost，并触发被删除媒体路径的扫描。
+- 共享的实际数据写入路径仍为底层 `/data/media/0`，不把整个共享切到 FUSE。
+- 新增内部存储媒体库自动扫描：监听非 Android、非隐藏目录中的音频、视频、图片、PDF 文件，批量触发 MediaStore 扫描；根目录媒体文件也支持新文件扫描。跳过 `.thumbnails` 等 MediaProvider 隐藏目录，避免扫描器自触发。
+- 共享设置新增逐共享启用开关；关闭的共享保留配置但不写入 `smb.conf`，关闭所有共享时服务仍可运行但不暴露共享。
+- FUSE 修复增加挂载类型检测，仅对 FUSE 挂载执行；旧版 Android 的 sdcardfs 等非 FUSE 挂载只记录一行跳过。
+- 日志只保留本次开机期间，重启自动清除并移除历史归档；运行日志单文件超过 1 MiB 自动截断，媒体扫描 `am` 调用有 30 秒超时。
+- 在 PLK110（Android 17）和 8T（Android 14）完成主要场景验证，Rust 单元测试 26 项通过。
+- 模块版本 `v0.8`（`versionCode 65`），Rust 管理核心 `0.8.0`。
 
 ## v0.7（2026-12-15）主要改动
 
@@ -241,6 +253,7 @@ SHARE_COUNT=1
 SHARE_1_NAME=InternalStorage
 SHARE_1_PATH=/storage/emulated/0
 SHARE_1_READ_ONLY=0
+SHARE_1_ENABLED=1
 ```
 
 `NETBIOS_NAME` 是保留的旧配置键，现在用于 WSD/设备名称；启用 `nmbd` 时也作为 NetBIOS 名称，此时最多 15 个字符。
@@ -292,7 +305,8 @@ smb://192.168.1.100/InternalStorage/
 WebUI 的“共享设置”使用共享列表管理，可以：
 
 - 添加共享：填写共享名称与路径，选择是否只读；
-- 编辑共享：修改名称、路径或只读开关；
+- 编辑共享：修改名称、路径、只读开关或启用开关；
+- 停用共享：保留配置但不写入 `smb.conf`，需要时再打开；关闭所有共享时服务仍可运行，但不会暴露任何共享；
 - 删除共享：只删除配置，不删除磁盘文件；
 - 至少保留 1 个共享，最多 32 个；
 - 服务运行时修改共享会重新生成 `smb.conf` 并重启服务。
@@ -434,12 +448,14 @@ sh "$MODDIR/control.sh" save_restart \
   SHARE_1_NAME=InternalStorage \
   SHARE_1_PATH=/storage/emulated/0 \
   SHARE_1_READ_ONLY=0 \
+  SHARE_1_ENABLED=1 \
   SHARE_2_NAME=Download \
   SHARE_2_PATH=/storage/emulated/0/Download \
-  SHARE_2_READ_ONLY=1
+  SHARE_2_READ_ONLY=1 \
+  SHARE_2_ENABLED=0
 ```
 
-`SHARE_COUNT` 与 `SHARE_n_NAME`、`SHARE_n_PATH`、`SHARE_n_READ_ONLY` 是新的多共享配置字段。旧的 `SHARE_PATH`、`SHARE_NAME`、`READ_ONLY` 仍被接受，作为第 1 个共享的兼容别名；`get_config` 也会返回这些兼容字段。
+`SHARE_COUNT` 与 `SHARE_n_NAME`、`SHARE_n_PATH`、`SHARE_n_READ_ONLY`、`SHARE_n_ENABLED` 是新的多共享配置字段。`SHARE_n_ENABLED` 缺省为 `1`，兼容旧配置；设为 `0` 时共享不写入 `smb.conf`，也不参与存储就绪等待和目录监听。旧的 `SHARE_PATH`、`SHARE_NAME`、`READ_ONLY` 仍被接受，作为第 1 个共享的兼容别名；`get_config` 也会返回这些兼容字段。
 
 不建议直接使用 `set_password_hex`。一般用户应通过 WebUI 设置密码，避免手动编码错误。`suspend_network` 为兼容命令，当前等同于完整停止。`boot` 用于开机流程，由 `service.sh` 调用。
 
@@ -460,6 +476,10 @@ sh "$MODDIR/control.sh" save_restart \
 ## 日志与诊断
 
 WebUI 的“查看日志”可以显示模块日志、实时网络诊断与 Samba 日志。
+
+日志只保留本次开机期间的内容；手机重启后会自动清除，不再保留跨重启的历史归档。
+
+`module.log` 超过 1 MiB 时轮转到 `module.log.1`；其他运行日志和诊断文件单文件超过 1 MiB 时自动截断，避免异常输出写满数据分区。媒体扫描的 `am broadcast` 子进程有 30 秒超时，超时只记录一行失败日志并继续处理后续事件。
 
 命令行生成完整诊断报告：
 
@@ -487,6 +507,7 @@ su
 - 监听器接收 rtnetlink、inotify、CE 属性与 master pidfd 事件；服务运行中遇到配置变更或 `smbd` 崩溃时继续按原有重试策略恢复。
 - 监听器只在服务启动时存在，断网确认停止后立即退出；不会因为网络恢复而自动重新拉起 `smbd`。
 - 异常记录写入 `module.log`；Samba 标准输出与错误输出保留在 `runtime/log`。
+- FUSE 修复启动时通过 `statfs` 检测 `/storage/emulated/0` 的挂载类型；非 FUSE 挂载（例如旧版 Android 的 sdcardfs）只记录一行“跳过”，不执行 FUSE rename/unlink 逻辑。
 - 停止服务时会通过 pidfd 发送 SIGTERM，超时后发送 SIGKILL 并等待退出；覆盖 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg`、`wsdd2`、原生/Java WSD 多播锁辅助进程和监听器，并清理已退出 Samba worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件。主界面的“停止 SMB 服务”和维护中心的“停止全部相关服务”执行同一完整流程；一次性通知辅助进程会在停止命令返回前完成或超时回收，不常驻。
 - 系统通知默认关闭；开启后启动成功显示“SMB Server／正在运行”，停止后更新为“SMB Server／已停止”。每次发送都启动一次性 `app_process`，直接调用现有通知 Dex，使用独立会话并迁入根 cgroup，最多等待 3 秒，超时则回收，无常驻通知服务。
 - 关闭通知开关后不再发送新通知；已经显示的通知无法由现有 Dex 撤回，需要用户手动划掉。通知正文使用简体，标题为 `SMB Server`；通知渠道名为英文 `SMB Server`。
@@ -588,7 +609,7 @@ $env:DSH_SAMBA_BUILD_CACHE = "D:\ETC\DSHWork\Android-SMB-Server-Module\build-cac
 python scripts/package_module.py
 ```
 
-输出到 `dist/SMB-Server-V0.7.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/SMB-Server-V0.8.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 

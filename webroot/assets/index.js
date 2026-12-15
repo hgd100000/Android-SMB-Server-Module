@@ -12,6 +12,7 @@
     };
     Object.assign(I18N["zh-Hant"], {
         addShare:"新增分享", removeShare:"刪除", shareLabel:"分享",
+        shareEnabled:"啟用分享", shareEnabledDesc:"關閉後保留設定，但不寫入 smb.conf；需要時再開啟。", shareDisabled:"已停用",
         waitingStorage:"等待使用者解鎖／儲存解密",
         waitingNetwork:"等待可信任區域網路",
         waitingNetworkAndStorage:"等待可信任區域網路與儲存解鎖",
@@ -22,6 +23,7 @@
     });
     Object.assign(I18N["zh-Hans"], {
         addShare:"添加共享", removeShare:"删除", shareLabel:"共享",
+        shareEnabled:"启用共享", shareEnabledDesc:"关闭后保留配置，但不写入 smb.conf；需要时再开启。", shareDisabled:"已停用",
         waitingStorage:"等待用户解锁／存储解密",
         waitingNetwork:"等待可信任局域网",
         waitingNetworkAndStorage:"等待可信任局域网与存储解锁",
@@ -32,6 +34,7 @@
     });
     Object.assign(I18N["en"], {
         addShare:"Add share", removeShare:"Remove", shareLabel:"Share",
+        shareEnabled:"Enable share", shareEnabledDesc:"Keeps the configuration but does not write it to smb.conf; turn it on when needed.", shareDisabled:"Disabled",
         waitingStorage:"Waiting for storage unlock/decryption",
         waitingNetwork:"Waiting for a trusted LAN",
         waitingNetworkAndStorage:"Waiting for a trusted LAN and storage unlock",
@@ -237,6 +240,7 @@
             args.push(kvArg(`SHARE_${n}_NAME`, String(share.name || "").trim()));
             args.push(kvArg(`SHARE_${n}_PATH`, String(share.path || "").trim()));
             args.push(kvArg(`SHARE_${n}_READ_ONLY`, share.readOnly ? "1" : "0"));
+            args.push(kvArg(`SHARE_${n}_ENABLED`, share.enabled === false ? "0" : "1"));
         });
         return args.join(" ");
     }
@@ -326,6 +330,34 @@
             });
             pathField.append(pathLabel, pathInput);
 
+            const enabledRow = document.createElement("div");
+            enabledRow.className = "setting-row";
+            const enabledMain = document.createElement("div");
+            enabledMain.className = "setting-main";
+            const enabledText = document.createElement("div");
+            const enabledTitle = document.createElement("div");
+            enabledTitle.className = "setting-title";
+            enabledTitle.textContent = t("shareEnabled");
+            const enabledDesc = document.createElement("div");
+            enabledDesc.className = "setting-sub";
+            enabledDesc.textContent = t("shareEnabledDesc");
+            enabledText.append(enabledTitle, enabledDesc);
+            const enabledToggleLabel = document.createElement("label");
+            enabledToggleLabel.className = "toggle";
+            const enabledCheckbox = document.createElement("input");
+            enabledCheckbox.type = "checkbox";
+            enabledCheckbox.checked = share.enabled !== false;
+            enabledCheckbox.setAttribute("aria-label", t("shareEnabled"));
+            enabledCheckbox.addEventListener("change", () => {
+                share.enabled = enabledCheckbox.checked;
+                markSharesChanged();
+            });
+            const enabledSlider = document.createElement("span");
+            enabledSlider.className = "slider";
+            enabledToggleLabel.append(enabledCheckbox, enabledSlider);
+            enabledMain.append(enabledText, enabledToggleLabel);
+            enabledRow.appendChild(enabledMain);
+
             const readRow = document.createElement("div");
             readRow.className = "setting-row";
             const readMain = document.createElement("div");
@@ -351,7 +383,7 @@
             readMain.append(readText, toggleLabel);
             readRow.appendChild(readMain);
 
-            item.append(head, nameField, pathField, readRow);
+            item.append(head, nameField, pathField, enabledRow, readRow);
             box.appendChild(item);
         });
         const addButton = $('btn-add-share');
@@ -463,6 +495,7 @@
             name: j.shareName,
             path: j.sharePath,
             readOnly: j.readOnly,
+            enabled: "1",
             addresses: j.addresses
         }];
     }
@@ -476,13 +509,17 @@
         list.forEach(share => {
             const item = document.createElement("div");
             item.className = "share-status-item";
+            const enabled = share.enabled !== "0";
+            if (!enabled) item.classList.add("disabled");
             const head = document.createElement("div");
             head.className = "share-status-head";
             const name = document.createElement("b");
             name.textContent = share.name || "-";
             const access = document.createElement("span");
             access.className = "small";
-            access.textContent = share.readOnly === "1" ? t("readOnlyValue") : t("readWrite");
+            access.textContent = !enabled
+                ? t("shareDisabled")
+                : (share.readOnly === "1" ? t("readOnlyValue") : t("readWrite"));
             head.append(name, access);
             const path = document.createElement("div");
             path.className = "small mono";
@@ -564,14 +601,16 @@
             loadedShares.push({
                 name: conf[`SHARE_${i}_NAME`] || "",
                 path: conf[`SHARE_${i}_PATH`] || "",
-                readOnly: conf[`SHARE_${i}_READ_ONLY`] === "1"
+                readOnly: conf[`SHARE_${i}_READ_ONLY`] === "1",
+                enabled: conf[`SHARE_${i}_ENABLED`] !== "0"
             });
         }
         if (!conf.SHARE_COUNT) {
             loadedShares[0] = {
                 name: conf.SHARE_NAME || "",
                 path: conf.SHARE_PATH || "",
-                readOnly: conf.READ_ONLY === "1"
+                readOnly: conf.READ_ONLY === "1",
+                enabled: true
             };
         }
         shares = loadedShares;
@@ -682,7 +721,7 @@
     if (addShareButton) {
         addShareButton.addEventListener("click", () => {
             if (shares.length >= MAX_SHARES) return;
-            shares.push({ name: "", path: "", readOnly: false });
+            shares.push({ name: "", path: "", readOnly: false, enabled: true });
             renderSharesEditor();
             const inputs = document.querySelectorAll('#shares-editor .share-name-input');
             if (inputs.length) inputs[inputs.length - 1].focus();
