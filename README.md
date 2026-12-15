@@ -2,8 +2,8 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v0.7beta1`
-- versionCode：`63`
+- 当前版本：`v0.7`
+- versionCode：`64`
 - Rust 管理核心：`0.7.0`
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
@@ -17,13 +17,15 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
-## v0.7beta1（2026-12-15）测试版
+## v0.7（2026-12-15）主要改动
 
 - Samba 更新至 `4.25.3`，包含 SMB 会话重新认证与 SMB3 签名相关安全修复；AES-128-GMAC 签名被移除，默认使用 AES-128-CMAC 和 HMAC-SHA256。
 - 重新加入可选 `nmbd`，WebUI 增加“启用 NetBIOS 名称服务（nmbd）”开关，`NETBIOS_ENABLED` 默认关闭。
 - 启用时按服务生命周期启停 `nmbd`，生成了 `disable netbios = no`；保持现有最低 SMB 协议与端口设置，不启用 SMB1。
 - NetBIOS 名称最多 15 个字符；仅启用 NetBIOS 时执行该限制。
-- 本版为测试版，未发布；`versionCode` 沿用 `63`。
+- 安装结束提示在模块管理器暂时无法打开 WebUI 时可能需要重启一次，并移除旧的“无需重启”和“通用重启提示”文案。
+- 在 OnePlus 8T（ColorOS 14／APatch）验证 nmbd 启停、Windows NBNS 查询、SMB2/3 访问和 16 字符名称限制。
+- 模块版本 `v0.7`（`versionCode 64`），Rust 管理核心 `0.7.0`。
 
 ## v0.6（2026-12-15）主要改动
 
@@ -562,7 +564,7 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 ./native/wsdlock/build-native.ps1 -Ndk C:/path/to/android-ndk-r30
 ```
 
-本测试版使用 Samba 4.25.3 源码重新编译 `smbd`、`nmbd`、四个 RPC 辅助程序和测试用 `smbclient`，模块只打包前六个服务器 ELF；同时更新 Rust 管理核心、WebUI、模块入口脚本和元数据。
+本版使用 Samba 4.25.3 源码重新编译 `smbd`、`nmbd`、四个 RPC 辅助程序和测试用 `smbclient`，模块只打包前六个服务器 ELF；同时更新 Rust 管理核心、WebUI、模块入口脚本和元数据。
 
 便携工具链统一放在共享的 `DSH-Tools` 目录（本机为 `D:\ETC\DSHWork\DSH-Tools`，用户级 `DSH_TOOLS` 指向该目录）。通知 Dex 使用该目录中的 JDK 17 与 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio：
 
@@ -586,11 +588,11 @@ $env:DSH_SAMBA_BUILD_CACHE = "D:\ETC\DSHWork\Android-SMB-Server-Module\build-cac
 python scripts/package_module.py
 ```
 
-输出到 `dist/SMB-Server-V0.7beta1.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/SMB-Server-V0.7.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 
-Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本测试版使用 Samba 4.25.3 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存可通过 `DSH_SAMBA_BUILD_CACHE` 指向工作目录，便携工具仍放在 `DSH-Tools`。
+Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本版使用 Samba 4.25.3 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存可通过 `DSH_SAMBA_BUILD_CACHE` 指向工作目录，便携工具仍放在 `DSH-Tools`。
 
 ## 许可与第三方组件
 

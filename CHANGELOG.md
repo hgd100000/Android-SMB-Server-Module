@@ -1,12 +1,12 @@
-# v0.7beta1（2026-12-15）
-
-> 测试版，未发布；versionCode 沿用 v0.6 的 63。
+# v0.7（2026-12-15）
 
 - Samba 更新至 4.25.3，包含 SMB 会话重新认证和 SMB3 签名相关安全修复；AES-128-GMAC 签名被移除，默认使用 AES-128-CMAC 和 HMAC-SHA256。
 - 重新加入可选 `nmbd`：WebUI 新增“启用 NetBIOS 名称服务（nmbd）”开关，配置项 `NETBIOS_ENABLED` 默认关闭。
 - 启用时生成 `disable netbios = no`，并随 SMB 服务启停 `nmbd`；保持现有 SMB 最低协议和端口配置，不启用 SMB1。
 - 启用 NetBIOS 时设备名称限制为 1～15 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾。
-- 模块版本调整为 `v0.7beta1`（`versionCode 63`）；Rust 管理核心调整为 `0.7.0`。
+- 安装结束提示在模块管理器暂时无法打开 WebUI 时可能需要重启一次，并移除旧的“无需重启”和“通用重启提示”文案。
+- 在 OnePlus 8T（ColorOS 14／APatch）验证 nmbd 启停、Windows NBNS 查询、SMB2/3 访问、服务停止/启动和 16 字符名称拒绝行为；关闭 NetBIOS 后 NBNS 不再响应。
+- 模块版本调整为 `v0.7`（`versionCode 64`）；Rust 管理核心调整为 `0.7.0`。
 
 # v0.6（2026-12-15）
 
