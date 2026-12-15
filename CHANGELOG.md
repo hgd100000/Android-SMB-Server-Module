@@ -1,10 +1,9 @@
-# v0.6（2026-12-15，本地开发）
-
-> 本版本暂未发布；以下为本地开发记录。v0.5 的发布资产和 `update.json` 保持不变。
+# v0.6（2026-12-15）
 
 - 新增 WebUI 开关“同步系统设备名称（DHCP）”，默认关闭；仅自定义 WSD 名称时生效，默认名称不修改。
 - 开机及修改 WSD 名称／打开开关时同步 `Settings.Global.revise_device_name`、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；单项失败不中止后续写入。
 - 开机同步等待 `sys.boot_completed` 与 Settings 就绪；WebUI 修改后提示重连 Wi‑Fi；WSD 名称限 1～63 位 ASCII 字母、数字或连字符，不能以连字符开头或结尾。
+- 在 OnePlus 8T（ColorOS 14／APatch）与 Ace 5 Pro（ColorOS 17／KernelSU）验证设备名称同步；ColorOS 17 重连 Wi‑Fi 后 DHCP 请求与路由器租约均使用新名称。
 - 模块版本调整为 `v0.6`（`versionCode 63`）；Rust 管理核心调整为 `0.6.0`。
 
 # v0.5（2026-12-15）

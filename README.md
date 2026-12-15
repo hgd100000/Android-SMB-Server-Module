@@ -17,7 +17,7 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
-## v0.6（2026-12-15，本地开发）主要改动
+## v0.6（2026-12-15）主要改动
 
 - 新增 WebUI 开关“同步系统设备名称（DHCP）”，默认关闭；仅自定义 WSD 名称时生效，默认名称 `ANDROIDSMB` 不修改。
 - 开机及修改 WSD 名称／打开开关时同步系统设置名称、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；单项失败不中止。
@@ -203,6 +203,7 @@
 - 自动更新只对已经安装带 `updateJson` 的版本生效；旧版本需要手动安装一次本版本后，才能启用后续自动更新。
 - 更新清单包含 `version`、`versionCode`、`zipUrl` 与 `changelog`；`zipUrl` 指向对应 Release 的安装包，`changelog` 指向该版本的更新日志。
 - 发布新版本时，需要同步递增 `module.prop` 的 `version`/`versionCode`、更新仓库根目录 `update.json`，并创建对应 GitHub Release，上传 ZIP 与只包含当前版本的 `changelog.md`（由 `scripts/package_module.py` 从完整 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md) 提取并生成 `dist/changelog.md`）；完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 文件按 `SMB-Server-V{版本}.zip` 命名（如 `v0.5` → `SMB-Server-V0.5.zip`）。ZIP SHA256 写入 Release 说明，不再上传独立 `.sha256` 附件（历史 `v0.4` 资产保持原样）。
+- 测试版使用 `v{目标版本}beta{序号}`（如 `v0.7beta1`、`v0.7beta2`），`versionCode` 沿用上一正式版；正式版使用 `v{目标版本}` 并将 `versionCode` 加 1。日常开发不必急于生成发布包，确认需要测试或发版时再打包。
 
 ## 首次设置
 
