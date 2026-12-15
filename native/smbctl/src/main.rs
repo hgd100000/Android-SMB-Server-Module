@@ -1,4 +1,5 @@
 mod config;
+mod device_name;
 mod logs;
 mod os;
 mod password;
@@ -931,6 +932,24 @@ impl App {
         }
         Ok(())
     }
+    fn spawn_device_name_boot(&self) -> Result<()> {
+        if !device_name::should_attempt(&self.load()?) {
+            return Ok(());
+        }
+        let mut command = Command::new(std::env::current_exe()?);
+        command
+            .arg("device-name-boot")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        os::setsid(&mut command);
+        let child = command.spawn()?;
+        let pid = child.id() as i32;
+        if os::detach_pid(pid).is_empty() {
+            self.log(&format!("设备名称同步 cgroup 迁移失败：pid={pid}"));
+        }
+        Ok(())
+    }
     fn start_or_reset(&self, c: &mut Config) -> Result<()> {
         if let Err(error) = self.start(c) {
             self.log(&format!("启动失败，已复位：{error}"));
@@ -993,6 +1012,19 @@ impl App {
             }
             "watch" => return watch::run(self),
             "watch-stop" => return watch::stop(self),
+            "device-name-boot" => return device_name::wait_boot_and_sync(self),
+            "device-name-sync" => {
+                let _lock = self.lock()?;
+                let c = self.load()?;
+                let result = device_name::sync(self, &c);
+                match result {
+                    device_name::SyncResult::Applied => println!("DEVICE_NAME_SYNCED"),
+                    device_name::SyncResult::Invalid => println!("DEVICE_NAME_INVALID"),
+                    device_name::SyncResult::Failed => println!("DEVICE_NAME_SYNC_FAILED"),
+                    device_name::SyncResult::Skipped => println!("DEVICE_NAME_SKIPPED"),
+                }
+                return Ok(());
+            }
             "selfcheck" => {
                 self.selfcheck()?;
                 println!("检查通过：pidfd/rtnetlink/inotify");
@@ -1004,6 +1036,9 @@ impl App {
             }
             "boot" => {
                 self.clean_legacy_watch_lock();
+                if let Err(error) = self.spawn_device_name_boot() {
+                    self.log(&format!("设备名称同步启动失败：{error}"));
+                }
                 let auto_start = self.load()?["AUTO_START"] == "1";
                 if !auto_start {
                     let _lock = self.lock()?;
@@ -1053,6 +1088,8 @@ impl App {
             | "set_password_hex" => {
                 let _lock = self.lock()?;
                 let mut c = self.load()?;
+                let old_name = c["NETBIOS_NAME"].clone();
+                let old_sync = c["DEVICE_NAME_SYNC"].clone();
                 match cmd {
                     "start" => self.start_or_reset(&mut c)?,
                     "stop" | "suspend_network" => {
@@ -1118,6 +1155,23 @@ impl App {
                         cmd,
                         "start" | "restart" | "save_restart" | "set_password_hex"
                     );
+                if c["DEVICE_NAME_SYNC"] == "1"
+                    && (old_name != c["NETBIOS_NAME"]
+                        || old_sync != c["DEVICE_NAME_SYNC"])
+                {
+                    match device_name::sync(self, &c) {
+                        device_name::SyncResult::Applied => {
+                            println!("DEVICE_NAME_SYNCED")
+                        }
+                        device_name::SyncResult::Invalid => {
+                            println!("DEVICE_NAME_INVALID")
+                        }
+                        device_name::SyncResult::Failed => {
+                            println!("DEVICE_NAME_SYNC_FAILED")
+                        }
+                        device_name::SyncResult::Skipped => {}
+                    }
+                }
                 self.card()?;
                 if ensure_watcher {
                     self.ensure_watcher(&mut c)?;

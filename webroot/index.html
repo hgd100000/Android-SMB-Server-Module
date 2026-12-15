@@ -193,6 +193,15 @@
                     <label class="toggle"><input type="checkbox" id="conf-WSD_ENABLED"><span class="slider"></span></label>
                 </div>
             </div>
+            <div class="setting-row">
+                <div class="setting-main">
+                    <div>
+                        <div class="setting-title" data-i18n="deviceNameSync">同步系统设备名称（DHCP 修复）</div>
+                        <div class="setting-sub" data-i18n="deviceNameSyncDesc">开启后，每次开机、开启该开关以及修改 WSD 设备名称时，都会把自定义的 WSD 名称同步到系统设备名称与 ColorOS 的 DHCP 名称属性；默认名称 ANDROIDSMB 不修改，个别项目不存在或写入失败只报错，不会中断其余同步。修改后请关闭再打开一次 Wi‑Fi，让路由器显示新名称。</div>
+                    </div>
+                    <label class="toggle"><input type="checkbox" id="conf-DEVICE_NAME_SYNC"><span class="slider"></span></label>
+                </div>
+            </div>
             <div class="small" data-i18n="protocolHint">账号密码模式建议使用 SMB2_02～SMB3_11；旧客户端不兼容时可降低最高协议。</div>
         </div>
     </div>

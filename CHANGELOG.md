@@ -1,3 +1,16 @@
+# v0.6（2026-12-15，本地开发）
+
+> 本版本暂未发布；以下为本地开发记录。v0.5 的发布资产和 `update.json` 保持不变。
+
+- 新增 WebUI 开关“同步系统设备名称（DHCP 修复）”，默认关闭；仅在 WSD 设备名为自定义名称时生效，默认名称 `ANDROIDSMB` 不修改系统设备。
+- 开启后，在每次开机以及手动修改 WSD 设备名称、打开该开关时同步一次：`Settings.Global.revise_device_name`、`global device_name`、`ro.vendor.oplus.market.enname` 和旧脚本使用的 `net.hostname`。
+- 不预先判断或跳过 ColorOS 专属项：所有目标都会直接尝试写入；个别设置项或属性不存在、写入失败只记录错误，不会终止后续同步。
+- 开机同步会等待 `sys.boot_completed` 后延时 3 秒，并确认 Settings 服务可读取 `global device_name` 再执行；即使 `AUTO_START=0` 也会同步。
+- WebUI 修改名称后立即同步，并提示关闭再打开一次 Wi‑Fi；默认名称和关闭开关时不修改系统设备名称。
+- WSD 设备名称必须是 1～63 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾；不符合时不修改系统设备名称并提示。
+- v0.6 暂不加入 MIUI/HyperOS 专用适配。
+- 模块版本调整为 `v0.6`（`versionCode 63`）；Rust 管理核心调整为 `0.6.0`。
+
 # v0.5（2026-12-15）
 
 > v0.5 发布包使用 `SMB-Server-V0.5.zip` 命名；ZIP SHA256 写入 GitHub Release 说明，不另行上传 `.sha256` 附件。`update.json` 指向 v0.5 Release，v0.4 Release 历史资产保持不变。

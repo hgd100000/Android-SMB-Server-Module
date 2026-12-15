@@ -55,6 +55,27 @@
         wsdDiscovery:"Windows network discovery (WSD)",
         wsdDiscoveryDesc:"Allow Windows 10/11 to find this device under Network. While the service is running with this option on, it holds a Wi‑Fi multicast receive lock for discovery packets; it does not modify system Wi‑Fi/network settings and releases it when the service stops or the option is turned off. It may slightly increase Wi‑Fi wakeups. It does not enable NetBIOS or SMB1."
     });
+    Object.assign(I18N["zh-Hant"], {
+        deviceNameSync:"同步系統裝置名稱（DHCP 修復）",
+        deviceNameSyncDesc:"開啟後，每次開機、開啟此開關以及修改 WSD 裝置名稱時，都會把自訂的 WSD 名稱同步到系統裝置名稱與 ColorOS 的 DHCP 名稱屬性；預設名稱 ANDROIDSMB 不修改，個別項目不存在或寫入失敗只報錯，不會中斷其餘同步。修改後請關閉再開啟一次 Wi‑Fi，讓路由器顯示新名稱。",
+        deviceNameSynced:"裝置名稱已同步，請關閉再開啟一次 Wi‑Fi 讓新名稱生效。",
+        deviceNameInvalid:"WSD 裝置名稱只能使用英文字母、數字與連字號，且不能以連字號開頭或結尾；系統裝置名稱未修改。",
+        deviceNameSyncFailed:"WSD 名稱已儲存，但同步系統裝置名稱失敗，請查看日誌。"
+    });
+    Object.assign(I18N["zh-Hans"], {
+        deviceNameSync:"同步系统设备名称（DHCP 修复）",
+        deviceNameSyncDesc:"开启后，每次开机、开启该开关以及修改 WSD 设备名称时，都会把自定义的 WSD 名称同步到系统设备名称与 ColorOS 的 DHCP 名称属性；默认名称 ANDROIDSMB 不修改，个别项目不存在或写入失败只报错，不会中断其余同步。修改后请关闭再打开一次 Wi‑Fi，让路由器显示新名称。",
+        deviceNameSynced:"设备名称已同步，请关闭再打开一次 Wi‑Fi 使新名称生效。",
+        deviceNameInvalid:"WSD 设备名称只能使用英文字母、数字和连字符，且不能以连字符开头或结尾；系统设备名称未修改。",
+        deviceNameSyncFailed:"WSD 名称已保存，但同步系统设备名称失败，请查看日志。"
+    });
+    Object.assign(I18N["en"], {
+        deviceNameSync:"Sync system device name (DHCP fix)",
+        deviceNameSyncDesc:"When enabled, the custom WSD name is synced at boot, when this switch is enabled, and whenever the WSD name changes, to the system device name and ColorOS DHCP name. The default name ANDROIDSMB is not applied. A missing or failed vendor-specific value is reported without stopping the remaining sync. Turn Wi‑Fi off and on again after a change so the router shows the new name.",
+        deviceNameSynced:"Device name synced. Turn Wi‑Fi off and on once for the new name to take effect.",
+        deviceNameInvalid:"The WSD device name may contain only ASCII letters, digits, and hyphens, and cannot start or end with a hyphen. The system name was not changed.",
+        deviceNameSyncFailed:"The WSD name was saved, but syncing the system device name failed. Check the log."
+    });
     let lang=localStorage.getItem("smbdwebui_lang")||"zh-Hans";
     if(!I18N[lang]) lang="zh-Hans";
     let lastStatus=null;
@@ -123,17 +144,18 @@
             NETBIOS_NAME: $('conf-NETBIOS_NAME'),
             WORKGROUP: $('conf-WORKGROUP'),
             WSD_ENABLED: $('conf-WSD_ENABLED'),
+            DEVICE_NAME_SYNC: $('conf-DEVICE_NAME_SYNC'),
             AUTH_MODE: $('conf-AUTH_MODE'),
             SMB_USERNAME: $('conf-SMB_USERNAME')
         }
     };
 
-    function showToast(msg) {
+    function showToast(msg, duration = 3000) {
         const t = document.createElement('div');
         t.className = 'toast';
         t.textContent = msg;
         $('toast-container').appendChild(t);
-        setTimeout(() => t.remove(), 3000);
+        setTimeout(() => t.remove(), duration);
     }
 
     function setTheme(mode) {
@@ -366,9 +388,19 @@
             const res = await exec(command);
 
             if (res.e === 0) {
-                if ((res.s || "").includes("AUTH_PASSWORD_REQUIRED")) {
+                const output = res.s || "";
+                if (output.includes("AUTH_PASSWORD_REQUIRED")) {
                     setLiveApplyState(t("authPasswordRequired"), "warn");
                     showToast(t("authPasswordRequired"));
+                } else if (output.includes("DEVICE_NAME_SYNCED")) {
+                    setLiveApplyState(t("deviceNameSynced"), "ok");
+                    showToast(t("deviceNameSynced"), 7000);
+                } else if (output.includes("DEVICE_NAME_INVALID")) {
+                    setLiveApplyState(t("deviceNameInvalid"), "warn");
+                    showToast(t("deviceNameInvalid"), 7000);
+                } else if (output.includes("DEVICE_NAME_SYNC_FAILED")) {
+                    setLiveApplyState(t("deviceNameSyncFailed"), "warn");
+                    showToast(t("deviceNameSyncFailed"), 7000);
                 } else {
                     setLiveApplyState(mustRestart ? t("appliedRestarted") : t("applied"), "ok");
                     showToast(mustRestart ? t("appliedRestarted") : t("applied"));

@@ -17,6 +17,7 @@ pub struct Share {
 
 pub const DEFAULT_SHARE_NAME: &str = "InternalStorage";
 pub const DEFAULT_SHARE_PATH: &str = "/storage/emulated/0";
+pub const DEFAULT_NETBIOS_NAME: &str = "ANDROIDSMB";
 pub const MAX_SHARES: usize = 32;
 
 pub const DEFAULTS: &[(&str, &str)] = &[
@@ -29,9 +30,10 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("INTERFACES_AUTO", "1"),
     ("EXTRA_INTERFACES", ""),
     ("PORT", "445"),
-    ("NETBIOS_NAME", "ANDROIDSMB"),
+    ("NETBIOS_NAME", DEFAULT_NETBIOS_NAME),
     ("WORKGROUP", "WORKGROUP"),
     ("WSD_ENABLED", "1"),
+    ("DEVICE_NAME_SYNC", "0"),
     ("AUTH_MODE", "guest"),
     ("SMB_USERNAME", "speedbackup"),
 ];
@@ -252,6 +254,7 @@ pub fn validate(c: &Config) -> Result<()> {
         "BIND_INTERFACES",
         "INTERFACES_AUTO",
         "WSD_ENABLED",
+        "DEVICE_NAME_SYNC",
     ] {
         if !matches!(c[k].as_str(), "0" | "1") {
             return Err(format!("{k} 必须是 0 或 1").into());
