@@ -43,17 +43,26 @@
     Object.assign(I18N["zh-Hant"], {
         netbiosName:"WSD 設備名稱",
         wsdDiscovery:"Windows 網路探索（WSD）",
-        wsdDiscoveryDesc:"允許 Windows 10/11 在「網路」中發現此裝置；服務停止或關閉開關後停止。"
+        wsdDiscoveryDesc:"允許 Windows 10/11 在「網路」中發現此裝置；服務停止或關閉開關後停止。",
+        netbiosEnabled:"啟用 NetBIOS 名稱服務（nmbd）",
+        netbiosEnabledDesc:"提供傳統 NetBIOS 名稱解析，不啟用 SMB1；裝置名稱最多 15 個字元。適合舊版 Windows 或部分 Linux 用戶端。",
+        forceStopDesc:"停止 smbd、RPC、WSD / NetBIOS 與監聽器，並釋放 Wi‑Fi 多播鎖；不影響其他應用程式。"
     });
     Object.assign(I18N["zh-Hans"], {
         netbiosName:"WSD 设备名称",
         wsdDiscovery:"Windows 网络发现（WSD）",
-        wsdDiscoveryDesc:"允许 Windows 10/11 在“网络”中发现此设备；服务停止或关闭开关后停止。"
+        wsdDiscoveryDesc:"允许 Windows 10/11 在“网络”中发现此设备；服务停止或关闭开关后停止。",
+        netbiosEnabled:"启用 NetBIOS 名称服务（nmbd）",
+        netbiosEnabledDesc:"提供传统 NetBIOS 名称解析，不启用 SMB1；设备名称最多 15 个字符。适合旧版 Windows 或部分 Linux 客户端。",
+        forceStopDesc:"停止 smbd、RPC、WSD / NetBIOS 与监听器，并释放 Wi‑Fi 多播锁；不影响其他应用。"
     });
     Object.assign(I18N["en"], {
         netbiosName:"WSD device name",
         wsdDiscovery:"Windows network discovery (WSD)",
-        wsdDiscoveryDesc:"Allow Windows 10/11 to discover this device under Network. Discovery stops when the service stops or the switch is off."
+        wsdDiscoveryDesc:"Allow Windows 10/11 to discover this device under Network. Discovery stops when the service stops or the switch is off.",
+        netbiosEnabled:"Enable NetBIOS name service (nmbd)",
+        netbiosEnabledDesc:"Provides legacy NetBIOS name resolution without SMB1; the device name must be 15 characters or fewer. Intended for older Windows or some Linux clients.",
+        forceStopDesc:"Stops smbd, RPC, WSD/NetBIOS and the watcher, and releases the Wi‑Fi multicast lock. Other apps are not affected."
     });
     Object.assign(I18N["zh-Hant"], {
         deviceNameSync:"同步系統裝置名稱（DHCP）",
@@ -144,6 +153,7 @@
             NETBIOS_NAME: $('conf-NETBIOS_NAME'),
             WORKGROUP: $('conf-WORKGROUP'),
             WSD_ENABLED: $('conf-WSD_ENABLED'),
+            NETBIOS_ENABLED: $('conf-NETBIOS_ENABLED'),
             DEVICE_NAME_SYNC: $('conf-DEVICE_NAME_SYNC'),
             AUTH_MODE: $('conf-AUTH_MODE'),
             SMB_USERNAME: $('conf-SMB_USERNAME')
@@ -352,7 +362,7 @@
         "SHARE_LIST",
         "MIN_PROTOCOL", "MAX_PROTOCOL", "BIND_INTERFACES",
         "INTERFACES_AUTO", "EXTRA_INTERFACES", "PORT",
-        "NETBIOS_NAME", "WORKGROUP", "WSD_ENABLED", "AUTH_MODE", "SMB_USERNAME"
+        "NETBIOS_NAME", "WORKGROUP", "WSD_ENABLED", "NETBIOS_ENABLED", "AUTH_MODE", "SMB_USERNAME"
     ]);
 
     const pendingKeys = new Set();

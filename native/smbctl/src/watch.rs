@@ -120,6 +120,7 @@ fn reconcile(a: &App) -> Result<bool> {
         a.start(&mut c)?;
     }
     a.ensure_wsd(&c);
+    a.ensure_netbios(&c);
     if a.boot_waiting() && a.ready(&c)? {
         a.finish_boot_wait();
     }

@@ -116,6 +116,7 @@ log_install INFO PERMISSION "设置暂存权限"
 ui_print "- 正在设置暂存模块权限"
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MODPATH/bin/smbd" 0 0 0755
+set_perm "$MODPATH/bin/nmbd" 0 0 0755
 set_perm "$MODPATH/bin/samba-dcerpcd" 0 0 0755
 set_perm "$MODPATH/bin/rpcd_classic" 0 0 0755
 set_perm "$MODPATH/bin/rpcd_lsad" 0 0 0755
@@ -145,6 +146,7 @@ if [ "$MODPATH" != "$LIVE_MODPATH" ]; then
 
   set_perm_recursive "$LIVE_MODPATH" 0 0 0755 0644
   set_perm "$LIVE_MODPATH/bin/smbd" 0 0 0755
+  set_perm "$LIVE_MODPATH/bin/nmbd" 0 0 0755
 set_perm "$LIVE_MODPATH/bin/samba-dcerpcd" 0 0 0755
 set_perm "$LIVE_MODPATH/bin/rpcd_classic" 0 0 0755
 set_perm "$LIVE_MODPATH/bin/rpcd_lsad" 0 0 0755

@@ -289,7 +289,7 @@ if ($BuildProfile -eq 'size') {
 }
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'build-metadata.json'), ($BuildMetadata | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
 $BuiltHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutDir 'smbclient')).Hash.ToLowerInvariant()
-$BinaryNames = @('smbclient','smbd','samba-dcerpcd','rpcd_classic','rpcd_lsad','rpcd_winreg')
+$BinaryNames = @('smbclient','smbd','nmbd','samba-dcerpcd','rpcd_classic','rpcd_lsad','rpcd_winreg')
 if ($BuildScope -eq 'client') { $BinaryNames = @('smbclient') }
 $HashLines = foreach ($BinaryName in $BinaryNames) {
     $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutDir $BinaryName)).Hash.ToLowerInvariant()
@@ -304,7 +304,7 @@ if (Test-Path -LiteralPath $TestReport) {
 $ServerReport = Join-Path $OutDir 'server-functional-test-report.json'
 if ($BuildScope -eq 'all' -and (Test-Path -LiteralPath $ServerReport)) {
     $PreviousServerTest = Get-Content -Raw -LiteralPath $ServerReport | ConvertFrom-Json
-    foreach ($Name in @('smbd','samba-dcerpcd','rpcd_classic','rpcd_lsad','rpcd_winreg')) {
+    foreach ($Name in @('smbd','nmbd','samba-dcerpcd','rpcd_classic','rpcd_lsad','rpcd_winreg')) {
         $CurrentHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutDir $Name)).Hash.ToLowerInvariant()
         if ($PreviousServerTest.binary_sha256.$Name -ne $CurrentHash) {
             Remove-Item -LiteralPath $ServerReport

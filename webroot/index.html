@@ -196,6 +196,15 @@
             <div class="setting-row">
                 <div class="setting-main">
                     <div>
+                        <div class="setting-title" data-i18n="netbiosEnabled">启用 NetBIOS 名称服务（nmbd）</div>
+                        <div class="setting-sub" data-i18n="netbiosEnabledDesc">提供传统 NetBIOS 名称解析，不启用 SMB1；设备名称最多 15 个字符。适合旧版 Windows 或部分 Linux 客户端。</div>
+                    </div>
+                    <label class="toggle"><input type="checkbox" id="conf-NETBIOS_ENABLED"><span class="slider"></span></label>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-main">
+                    <div>
                         <div class="setting-title" data-i18n="deviceNameSync">同步系统设备名称（DHCP）</div>
                         <div class="setting-sub" data-i18n="deviceNameSyncDesc">开启后，开机或修改 WSD 名称时同步系统设备名称；默认名称不修改。修改后请重新开关一次 Wi‑Fi。</div>
                     </div>
@@ -225,7 +234,7 @@
                 <button class="btn btn-secondary" id="btn-refresh-card"> <span data-i18n="refreshCard">刷新模块卡片</span></button>
             </div>
             <button class="btn btn-warn" id="btn-force-stop" style="width:100%; margin-bottom:12px;"> <span data-i18n="forceStop">停止全部相关服务</span></button>
-            <div class="small" data-i18n="forceStopDesc">停止 smbd、RPC、WSD 发现与监听器，并释放 Wi‑Fi 多播锁；不影响其他应用。</div>
+            <div class="small" data-i18n="forceStopDesc">停止 smbd、RPC、WSD / NetBIOS 与监听器，并释放 Wi‑Fi 多播锁；不影响其他应用。</div>
             <div class="small" data-i18n="cacheHint">如果模块卡片没有立刻更新，返回模块列表再进入通常会刷新。</div>
         </div>
     </div>

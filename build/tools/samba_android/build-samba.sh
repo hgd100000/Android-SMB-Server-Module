@@ -24,8 +24,8 @@ export STRIP="bash $SAMBA_REPO/tools/samba_android/llvm-tool-wrapper.sh strip"
 export CFLAGS='-O2 -fPIE'
 export LDFLAGS='-pie'
 profile=${SAMBA_BUILD_PROFILE:-standard}
-targets=client/smbclient,smbd/smbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg,compile_et,asn1_compile
-server_targets='smbd/smbd rpc_server/samba-dcerpcd rpc_server/rpcd_classic rpc_server/rpcd_lsad rpc_server/rpcd_winreg'
+targets=client/smbclient,smbd/smbd,nmbd/nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg,compile_et,asn1_compile
+server_targets='smbd/smbd nmbd/nmbd rpc_server/samba-dcerpcd rpc_server/rpcd_classic rpc_server/rpcd_lsad rpc_server/rpcd_winreg'
 if [ "$profile" = size ]; then
   export CFLAGS='-Os -fPIE -ffunction-sections -fdata-sections -flto=thin'
   export LDFLAGS='-pie -flto=thin'
@@ -87,7 +87,7 @@ if [ ! -f bin/.android-samba-server-configured ]; then
     --without-libarchive \
     --disable-python \
     --bundled-libraries=ALL --with-static-modules=ALL \
-    --nonshared-binary=client/smbclient,smbd/smbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg
+    --nonshared-binary=client/smbclient,smbd/smbd,nmbd/nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg
   touch bin/.android-samba-server-configured
 fi
 

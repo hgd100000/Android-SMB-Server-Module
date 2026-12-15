@@ -28,6 +28,7 @@ The script discovers the latest official stable Samba version, verifies its
 signature, builds static ARM64 executables with `-Os` / ThinLTO and publishes `dist/android-arm64-size/`:
 
 - `smbd`: SMB server, the executable required by the module.
+- `nmbd`: NetBIOS name and browsing service, optional when `NETBIOS_ENABLED=1`.
 - `samba-dcerpcd`, `rpcd_classic`, `rpcd_lsad`, `rpcd_winreg`: RPC services.
 - `smbclient`: client, never a replacement for `smbd`.
 

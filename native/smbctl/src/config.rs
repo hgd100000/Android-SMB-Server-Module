@@ -33,6 +33,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("NETBIOS_NAME", DEFAULT_NETBIOS_NAME),
     ("WORKGROUP", "WORKGROUP"),
     ("WSD_ENABLED", "1"),
+    ("NETBIOS_ENABLED", "0"),
     ("DEVICE_NAME_SYNC", "0"),
     ("AUTH_MODE", "guest"),
     ("SMB_USERNAME", "speedbackup"),
@@ -254,6 +255,7 @@ pub fn validate(c: &Config) -> Result<()> {
         "BIND_INTERFACES",
         "INTERFACES_AUTO",
         "WSD_ENABLED",
+        "NETBIOS_ENABLED",
         "DEVICE_NAME_SYNC",
     ] {
         if !matches!(c[k].as_str(), "0" | "1") {
@@ -262,6 +264,23 @@ pub fn validate(c: &Config) -> Result<()> {
     }
     if c["PORT"].parse::<u16>().unwrap_or(0) == 0 {
         return Err("端口必须在 1～65535 之间".into());
+    }
+    if c["NETBIOS_ENABLED"] == "1" {
+        let name = &c["NETBIOS_NAME"];
+        let bytes = name.as_bytes();
+        if bytes.is_empty()
+            || bytes.len() > 15
+            || bytes.first() == Some(&b'-')
+            || bytes.last() == Some(&b'-')
+            || !bytes
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || *b == b'-')
+        {
+            return Err(
+                "启用 NetBIOS 时，设备名称必须是 1～15 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾"
+                    .into(),
+            );
+        }
     }
     if !matches!(c["AUTH_MODE"].as_str(), "guest" | "user") {
         return Err("认证模式无效".into());
@@ -477,6 +496,16 @@ mod tests {
         let c = parse("NOTIFY_ENABLED=1\n").unwrap();
         assert_eq!(c["NOTIFY_ENABLED"], "1");
         assert!(parse("NOTIFY_ENABLED=2\n").is_err());
+    }
+
+    #[test]
+    fn netbios_switch_defaults_off_and_validates_name() {
+        let c = parse("").unwrap();
+        assert_eq!(c["NETBIOS_ENABLED"], "0");
+        assert!(parse("NETBIOS_ENABLED=1\nNETBIOS_NAME=Phone-1\n").is_ok());
+        assert!(parse("NETBIOS_ENABLED=1\nNETBIOS_NAME=SixteenCharsName\n").is_err());
+        assert!(parse("NETBIOS_ENABLED=1\nNETBIOS_NAME=-bad\n").is_err());
+        assert!(parse("NETBIOS_ENABLED=2\n").is_err());
     }
 
     #[test]

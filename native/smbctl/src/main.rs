@@ -99,6 +99,9 @@ impl App {
     fn wsd_pids(&self) -> Result<Vec<os::Process>> {
         os::processes(&[self.bin("wsdd2")])
     }
+    fn netbios_pids(&self) -> Result<Vec<os::Process>> {
+        os::processes(&[self.bin("nmbd")])
+    }
     fn wsd_lock_native_pids(&self) -> Result<Vec<os::Process>> {
         os::processes(&[self.bin("smbwsdlock")])
     }
@@ -119,6 +122,14 @@ impl App {
         }
         if let Err(error) = self.start_wsd(c) {
             self.log(&format!("WSD 启动失败：{error}"));
+        }
+    }
+    fn ensure_netbios(&self, c: &Config) {
+        if c["NETBIOS_ENABLED"] != "1" {
+            return;
+        }
+        if let Err(error) = self.start_netbios(c) {
+            self.log(&format!("NetBIOS 启动失败：{error}"));
         }
     }
     fn boot_wait_marker(&self) -> PathBuf {
@@ -277,6 +288,53 @@ impl App {
             std::thread::sleep(Duration::from_millis(50));
         }
     }
+    fn start_netbios(&self, c: &Config) -> Result<()> {
+        if c["NETBIOS_ENABLED"] != "1" || !self.netbios_pids()?.is_empty() {
+            return Ok(());
+        }
+        let binary = self.bin("nmbd");
+        if !binary.is_file() {
+            return Err("缺少 bin/nmbd".into());
+        }
+        let log_path = self.rt.join("log/nmbd.log");
+        let stdout = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.rt.join("log/nmbd.stdout.log"))?;
+        let stderr = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.rt.join("log/nmbd.stderr.log"))?;
+        let mut command = Command::new(&binary);
+        command
+            .arg(format!("--configfile={}", self.rt.join("smb.conf").display()))
+            .arg("--option")
+            .arg(format!("log file={}", log_path.display()))
+            .arg("-D")
+            .env("TMPDIR", self.rt.join("tmp"))
+            .stdout(stdout)
+            .stderr(stderr);
+        os::setsid(&mut command);
+        let mut child = command.spawn()?;
+        let status = child.wait()?;
+        if !status.success() {
+            return Err(format!("nmbd 父进程退出：{status}").into());
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            if let Some(process) = self.netbios_pids()?.first() {
+                if os::detach_pid(process.pid).is_empty() {
+                    self.log(&format!("cgroup 迁移失败：nmbd pid={}", process.pid));
+                }
+                self.log(&format!("NetBIOS 已启动 pid={}", process.pid));
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err("nmbd 未启动".into());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
     fn password(&self) -> bool {
         fs::read_to_string(self.rt.join("private/smbpasswd"))
             .unwrap_or_default()
@@ -399,6 +457,7 @@ impl App {
             "rpcd_classic",
             "rpcd_lsad",
             "rpcd_winreg",
+            "nmbd",
             "wsdd2",
         ];
         let ps = os::processes(&names.iter().map(|s| self.bin(s)).collect::<Vec<_>>())?;
@@ -535,6 +594,9 @@ impl App {
             "networkWatchMode": "rust-rtnetlink-inotify-pidfd",
             "wsdEnabled": c["WSD_ENABLED"],
             "wsdRunning": !self.wsd_pids()?.is_empty(),
+            "netbiosEnabled": c["NETBIOS_ENABLED"],
+            "netbiosName": c["NETBIOS_NAME"],
+            "netbiosRunning": !self.netbios_pids()?.is_empty(),
             "wsdLockRunning": lock_native || lock_java,
             "wsdLockMode": if lock_native { "native" } else if lock_java { "java" } else { "" },
             "changeNotify": true,
@@ -616,6 +678,15 @@ impl App {
         let values: Vec<(&str, String)> = vec![
             ("WORKGROUP", c["WORKGROUP"].clone()),
             ("NETBIOS_NAME", c["NETBIOS_NAME"].clone()),
+            (
+                "disable_netbios",
+                if c["NETBIOS_ENABLED"] == "1" {
+                    "no"
+                } else {
+                    "yes"
+                }
+                .into(),
+            ),
             ("PORT", c["PORT"].clone()),
             ("iface", iface.join(" ")),
             (
@@ -683,6 +754,7 @@ impl App {
             "rpcd_classic",
             "rpcd_lsad",
             "rpcd_winreg",
+            "nmbd",
             "wsdd2",
         ];
         let ps = os::processes(&names.iter().map(|s| self.bin(s)).collect::<Vec<_>>())?;
@@ -727,6 +799,9 @@ impl App {
         if c["WSD_ENABLED"] == "1" {
             required.push("wsdd2");
         }
+        if c["NETBIOS_ENABLED"] == "1" {
+            required.push("nmbd");
+        }
         for name in required {
             let m = fs::metadata(self.bin(name))?;
             if !m.is_file() || m.permissions().mode() & 0o111 == 0 {
@@ -746,6 +821,7 @@ impl App {
         }
         if self.ready(c)? {
             self.ensure_wsd(c);
+            self.ensure_netbios(c);
             self.finish_boot_wait();
             return Ok(());
         }
@@ -804,6 +880,7 @@ impl App {
         }
         self.detach_servers()?;
         self.ensure_wsd(c);
+        self.ensure_netbios(c);
         self.finish_boot_wait();
         c.insert("ENABLED".into(), "1".into());
         config::save(&self.cfg(), c)?;
@@ -1001,7 +1078,15 @@ impl App {
                 fs::read_to_string(self.rt.join("smb.conf")).unwrap_or_default()
             ),
             "log" => {
-                for n in ["module.log", "smbd.log", "log.smbd", "smbd.stderr.log"] {
+                for n in [
+                    "module.log",
+                    "smbd.log",
+                    "log.smbd",
+                    "smbd.stderr.log",
+                    "nmbd.log",
+                    "nmbd.stdout.log",
+                    "nmbd.stderr.log",
+                ] {
                     println!("===== {n} =====");
                     let s = fs::read_to_string(self.rt.join("log").join(n)).unwrap_or_default();
                     let lines: Vec<_> = s.lines().collect();

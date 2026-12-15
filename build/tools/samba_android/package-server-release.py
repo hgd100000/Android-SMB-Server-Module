@@ -18,7 +18,7 @@ if (metadata.get('ndk') != 'r30' or metadata.get('ndk_revision') != '30.0.162483
         or metadata.get('android_api') != 28 or metadata.get('build_scope') != 'all'
         or metadata.get('build_profile') != profile or metadata.get('samba_version') != version):
     raise SystemExit('Build all binaries with the current NDK r30 script before packaging this kit.')
-names = ['smbclient', 'smbd', 'samba-dcerpcd', 'rpcd_classic', 'rpcd_lsad', 'rpcd_winreg']
+names = ['smbclient', 'smbd', 'nmbd', 'samba-dcerpcd', 'rpcd_classic', 'rpcd_lsad', 'rpcd_winreg']
 hashes = {n: hashlib.sha256((out/n).read_bytes()).hexdigest() for n in names}
 server = json.loads((out/'server-functional-test-report.json').read_text(encoding='utf-8'))
 client = json.loads((out/'functional-test-report.json').read_text(encoding='utf-8'))
