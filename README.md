@@ -337,8 +337,8 @@ WebUI 的“协议与接口”中提供“同步系统设备名称（DHCP 修复
 同步对象：
 
 - `Settings.Global.revise_device_name`：ColorOS 设置界面里的手机名称；所有系统都会直接尝试写入，失败不中断。
-- `global device_name`：Android 全局设备名称；ColorOS 早期版本 DHCP 使用的名称。
-- `ro.vendor.oplus.market.enname`：ColorOS 16 及后期版本 DHCP 使用的名称；不判断属性是否存在，直接尝试写入。
+- `global device_name`：Android 全局设备名称；不同版本 ColorOS 的 DHCP 可能读取系统设置名称或该值。
+- `ro.vendor.oplus.market.enname`：ColorOS 16 后期及当前版本 DHCP 使用的名称；不判断属性是否存在，直接尝试写入。
 - `net.hostname`：旧脚本使用的兼容项。
 
 触发时机：
@@ -347,7 +347,7 @@ WebUI 的“协议与接口”中提供“同步系统设备名称（DHCP 修复
 - WebUI 修改 WSD 设备名称，或从关闭切换为开启该开关：立即执行并显示“请关闭再打开一次 Wi‑Fi”的提示。
 - 关闭该开关后不再修改系统设备名称；不会自动恢复之前改过的名称。
 
-WSD 设备名称必须是 1～63 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾；否则会跳过系统设备名称同步并显示提示。写入不存在的设置项或属性只可能返回错误，不会中止其他项目的同步。修改系统设备名称后需要重新连接 Wi‑Fi，路由器和 DHCP 才会重新上报新名称。v0.6 暂未加入 MIUI/HyperOS 专用适配。
+WSD 设备名称必须是 1～63 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾；否则会跳过系统设备名称同步并显示提示。写入不存在的设置项或属性只可能返回错误，不会中止其他项目的同步。不同 ColorOS 版本的 DHCP 读取路径可能不同，模块不依赖版本判断，而是同时同步上述各项。修改系统设备名称后需要重新连接 Wi‑Fi，路由器和 DHCP 才会重新上报新名称。v0.6 暂未加入 MIUI/HyperOS 专用适配。
 
 ## Windows 目录刷新
 
