@@ -2,7 +2,7 @@ use crate::{config, fuse_refresh, media_scan, os, storage, App, Result};
 use std::{
     collections::VecDeque,
     fs,
-    os::fd::AsRawFd,
+    os::fd::{AsRawFd, OwnedFd},
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -69,7 +69,19 @@ fn applied_config_matches(applied_raw: &str, current: &config::Config) -> bool {
     let mut current = current.clone();
     applied.remove("NOTIFY_ENABLED");
     current.remove("NOTIFY_ENABLED");
+    applied.remove("AUTO_START");
+    current.remove("AUTO_START");
+    applied.remove("AUTO_RECONNECT");
+    current.remove("AUTO_RECONNECT");
     applied == current
+}
+
+fn note_waiting_network(a: &App, c: &config::Config) {
+    let marker = a.rt.join("waiting_network");
+    if !marker.exists() {
+        let _ = config::atomic(&marker, b"1", 0o600);
+        a.notify_waiting(c);
+    }
 }
 
 /// Returns false when the service is disabled and this watcher should exit.
@@ -77,12 +89,6 @@ fn reconcile(a: &App) -> Result<bool> {
     let _lock = a.lock()?;
     let mut c = a.load()?;
     let n = os::network()?;
-    if a.boot_waiting() && c["AUTO_START"] != "1" {
-        a.stop(&mut c)?;
-        a.card()?;
-        a.log("开机等待已取消：AUTO_START 已关闭");
-        return Ok(false);
-    }
     if c["ENABLED"] != "1" {
         let was_running = !a.pids()?.is_empty();
         if was_running {
@@ -90,13 +96,41 @@ fn reconcile(a: &App) -> Result<bool> {
             a.notify_state(&c, false);
         }
         a.clear_boot_wait();
+        a.clear_network_wait();
         a.card()?;
         return Ok(false);
     }
-    if a.rt.join("pending_auth_start").exists() && c["AUTH_MODE"] == "user" && !a.password() {
+    let running = !a.pids()?.is_empty();
+    if c["AUTO_RECONNECT"] == "0"
+        && a.auto_reconnect_wait_marker().exists()
+        && !a.boot_waiting()
+    {
+        a.stop(&mut c)?;
+        a.card()?;
+        a.log("自动恢复已关闭，结束网络等待");
+        return Ok(false);
+    }
+    let pending_auth = a.rt.join("pending_auth_start").exists()
+        && c["AUTH_MODE"] == "user"
+        && !a.password();
+    let shares_ready = a.shares_ready(&c)?;
+    if n.is_empty() {
+        if c["AUTO_RECONNECT"] == "1"
+            && !a.boot_waiting()
+            && (running || (shares_ready && !pending_auth))
+        {
+            let _ = config::atomic(&a.auto_reconnect_wait_marker(), b"1", 0o600);
+        }
+        if !running {
+            note_waiting_network(a, &c);
+        }
+    } else {
+        a.clear_network_wait();
+    }
+    if pending_auth {
         return Ok(true);
     }
-    if !a.shares_ready(&c)? {
+    if !shares_ready {
         let was_running = !a.pids()?.is_empty();
         if was_running {
             a.halt()?;
@@ -143,6 +177,52 @@ fn stop_for_network_loss(a: &App) -> Result<bool> {
     Ok(true)
 }
 
+fn suspend_for_network_loss(a: &App) -> Result<()> {
+    let _lock = a.lock()?;
+    let c = a.load()?;
+    if c["ENABLED"] != "1" || c["AUTO_RECONNECT"] != "1" {
+        return Ok(());
+    }
+    if !os::network()?.is_empty() || a.pids()?.is_empty() {
+        return Ok(());
+    }
+    a.halt()?;
+    let _ = config::atomic(&a.auto_reconnect_wait_marker(), b"1", 0o600);
+    note_waiting_network(a, &c);
+    a.card()?;
+    a.log("断网暂停：SMB 相关进程已停止，等待可信网络");
+    Ok(())
+}
+
+fn update_aux(a: &App, media: &mut Option<media_scan::Handle>, refresh: &mut Option<OwnedFd>) {
+    let running = a.pids().map(|p| !p.is_empty()).unwrap_or(false);
+    if running {
+        if media
+            .as_ref()
+            .is_some_and(|handle| handle.is_finished())
+        {
+            *media = None;
+        }
+        if media.is_none() {
+            *media = media_scan::spawn(a.clone());
+        }
+        if refresh.is_none() && fuse_refresh::supported() {
+            match os::inotify(&[Path::new("/data/media/0")]) {
+                Ok(fd) => {
+                    fuse_refresh::refresh_existing_root(a);
+                    *refresh = Some(fd);
+                }
+                Err(error) => a.log(&format!("FUSE 监听初始化失败：{error}")),
+            }
+        }
+    } else {
+        if let Some(mut handle) = media.take() {
+            handle.stop();
+        }
+        *refresh = None;
+    }
+}
+
 pub fn run(a: &App) -> Result<()> {
     let _singleton = match os::Lock::new(&a.rt.join("watch.lock"), true) {
         Ok(lock) => lock,
@@ -177,10 +257,14 @@ pub fn run(a: &App) -> Result<()> {
         libc::sigaction(libc::SIGTERM, &act, std::ptr::null_mut());
         libc::sigaction(libc::SIGINT, &act, std::ptr::null_mut());
     }
-    let ce = storage::Events::new(&a.share_paths(&a.load()?)?)?;
+    let initial_config = a.load()?;
+    let mut ce = if a.shares_ready(&initial_config)? {
+        None
+    } else {
+        Some(storage::Events::new(&a.share_paths(&initial_config)?)?)
+    };
     let net = os::netlink()?;
     let changes = os::inotify(&[&a.data])?;
-    let refresh = os::inotify(&[Path::new("/data/media/0")])?;
     unsafe {
         libc::pthread_sigmask(libc::SIG_UNBLOCK, &signal_mask, std::ptr::null_mut());
     }
@@ -197,8 +281,8 @@ pub fn run(a: &App) -> Result<()> {
     } else {
         a.log("FUSE 修复：跳过（当前挂载不是 FUSE）");
     }
-    fuse_refresh::refresh_existing_root(a);
-    media_scan::spawn(a.clone());
+    let mut media: Option<media_scan::Handle> = None;
+    let mut refresh: Option<OwnedFd> = None;
 
     let mut signature = String::new();
     let mut failures = 0u32;
@@ -207,15 +291,33 @@ pub fn run(a: &App) -> Result<()> {
     let mut force = true;
     let mut crashes = VecDeque::new();
     let mut loss_deadline: Option<Instant> = None;
+    let mut network_loss_handled = false;
 
     while !STOP.load(Ordering::Relaxed) {
         if let Ok(c) = a.load() {
             if let Ok(paths) = a.share_paths(&c) {
-                if !ce.matches(&paths) {
+                if ce
+                    .as_ref()
+                    .is_some_and(|events| !events.matches(&paths))
+                {
                     // A blocking Bionic property wait is not a cancellable fd.
                     // Re-exec this watcher on a user-scope change, disposing its
                     // old thread atomically; server processes remain untouched.
                     a.log("WATCH 存储用户范围变化，重新加载事件监听器");
+                    return Err(Command::new(std::env::current_exe()?)
+                        .arg("watch")
+                        .exec()
+                        .into());
+                }
+            }
+        }
+        if ce.is_some() {
+            if let Ok(c) = a.load() {
+                if a.shares_ready(&c).unwrap_or(false) {
+                    // Bionic property waiters cannot be cancelled. Re-exec once
+                    // storage is ready, dropping the CE threads before a network
+                    // outage can put the watcher into low-power waiting.
+                    a.log("WATCH 存储已就绪，重新加载事件监听器");
                     return Err(Command::new(std::env::current_exe()?)
                         .arg("watch")
                         .exec()
@@ -269,6 +371,16 @@ pub fn run(a: &App) -> Result<()> {
                 force = false;
             }
         }
+        if ce.is_none() {
+            if let Ok(c) = a.load() {
+                if !a.shares_ready(&c).unwrap_or(true) {
+                    if let Ok(paths) = a.share_paths(&c) {
+                        ce = storage::Events::new(&paths).ok();
+                    }
+                }
+            }
+        }
+        update_aux(a, &mut media, &mut refresh);
         if STOP.load(Ordering::Relaxed) {
             break;
         }
@@ -281,25 +393,53 @@ pub fn run(a: &App) -> Result<()> {
             }
         };
         if network_gone && !a.boot_waiting() {
-            let deadline =
-                *loss_deadline.get_or_insert_with(|| Instant::now() + Duration::from_secs(3));
-            if Instant::now() >= deadline {
-                match stop_for_network_loss(a) {
-                    Ok(true) => break,
-                    Ok(false) => {
+            if !network_loss_handled {
+                let deadline =
+                    *loss_deadline.get_or_insert_with(|| Instant::now() + Duration::from_secs(3));
+                if Instant::now() >= deadline {
+                    let running = !a.pids()?.is_empty();
+                    let auto_reconnect = a.load()?["AUTO_RECONNECT"] == "1";
+                    if running {
+                        if auto_reconnect {
+                            match suspend_for_network_loss(a) {
+                                Ok(()) => {
+                                    network_loss_handled = true;
+                                    loss_deadline = None;
+                                    children.clear();
+                                    crashes.clear();
+                                }
+                                Err(e) => {
+                                    a.log(&format!("WATCH 断网暂停失败：{e}"));
+                                    loss_deadline =
+                                        Some(Instant::now() + Duration::from_secs(1));
+                                }
+                            }
+                        } else {
+                            match stop_for_network_loss(a) {
+                                Ok(true) => break,
+                                Ok(false) => {
+                                    loss_deadline = None;
+                                    force = true;
+                                    continue;
+                                }
+                                Err(e) => {
+                                    a.log(&format!("WATCH 断网清场失败：{e}"));
+                                    loss_deadline =
+                                        Some(Instant::now() + Duration::from_secs(1));
+                                }
+                            }
+                        }
+                    } else {
+                        network_loss_handled = true;
                         loss_deadline = None;
-                        force = true;
-                        continue;
-                    }
-                    Err(e) => {
-                        a.log(&format!("WATCH 断网清场失败：{e}"));
-                        loss_deadline = Some(Instant::now() + Duration::from_secs(1));
                     }
                 }
             }
         } else {
             loss_deadline = None;
+            network_loss_handled = false;
         }
+        update_aux(a, &mut media, &mut refresh);
 
         let mut p = vec![
             libc::pollfd {
@@ -313,7 +453,10 @@ pub fn run(a: &App) -> Result<()> {
                 revents: 0,
             },
             libc::pollfd {
-                fd: ce.fd.as_raw_fd(),
+                fd: ce
+                    .as_ref()
+                    .map(|events| events.fd.as_raw_fd())
+                    .unwrap_or(-1),
                 events: libc::POLLIN,
                 revents: 0,
             },
@@ -365,7 +508,7 @@ pub fn run(a: &App) -> Result<()> {
             revents: 0,
         });
         p.push(libc::pollfd {
-            fd: refresh.as_raw_fd(),
+            fd: refresh.as_ref().map(|fd| fd.as_raw_fd()).unwrap_or(-1),
             events: libc::POLLIN,
             revents: 0,
         });
@@ -389,7 +532,9 @@ pub fn run(a: &App) -> Result<()> {
             break;
         }
         if p[2].revents != 0 {
-            ce.drain();
+            if let Some(events) = ce.as_ref() {
+                events.drain();
+            }
             force = true;
         }
         if p[3].revents != 0 {
@@ -421,8 +566,11 @@ pub fn run(a: &App) -> Result<()> {
             a.log("WSD 多播锁已退出，等待协调重启");
             force = true;
         }
-        if p.get(7).is_some_and(|p| p.revents != 0) {
-            fuse_refresh::process(a, &refresh);
+        if let Some(refresh) = refresh.as_ref().filter(|_| {
+            p.get(7)
+                .is_some_and(|pollfd| pollfd.revents != 0)
+        }) {
+            fuse_refresh::process(a, refresh);
         }
         if p[0].revents != 0 || p[1].revents != 0 {
             // One bounded coalescing window per burst. It cannot be extended by event storms.
@@ -456,4 +604,30 @@ pub fn run(a: &App) -> Result<()> {
     }
     a.log("WATCH 已停止");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applied_config_ignores_live_switches() {
+        let applied = config::parse(
+            "AUTO_START=1\nAUTO_RECONNECT=1\nNOTIFY_ENABLED=1\nPORT=445\n",
+        )
+        .unwrap();
+        let mut current = config::parse(
+            "AUTO_START=0\nAUTO_RECONNECT=0\nNOTIFY_ENABLED=0\nPORT=445\n",
+        )
+        .unwrap();
+        assert!(applied_config_matches(
+            &serde_json::to_string(&applied).unwrap(),
+            &current
+        ));
+        current.insert("PORT".into(), "1445".into());
+        assert!(!applied_config_matches(
+            &serde_json::to_string(&applied).unwrap(),
+            &current
+        ));
+    }
 }

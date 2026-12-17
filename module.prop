@@ -1,7 +1,7 @@
 id=smbdwebui
 name=SMB Server
-version=v0.8
-versionCode=65
+version=v1.0
+versionCode=66
 author=Neet
 minMagisk=26402
 description=状态：已停止｜分享：/storage/emulated/0｜名称：InternalStorage

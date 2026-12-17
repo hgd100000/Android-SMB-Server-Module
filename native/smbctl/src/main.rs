@@ -144,6 +144,21 @@ impl App {
     fn clear_boot_wait(&self) {
         let _ = fs::remove_file(self.boot_wait_marker());
     }
+    fn network_wait_marker(&self) -> PathBuf {
+        self.rt.join("waiting_network")
+    }
+    fn auto_reconnect_wait_marker(&self) -> PathBuf {
+        self.rt.join("auto_reconnect_wait")
+    }
+    fn clear_network_wait(&self) {
+        let _ = fs::remove_file(self.network_wait_marker());
+        let _ = fs::remove_file(self.auto_reconnect_wait_marker());
+    }
+    fn active_auto_start(&self, c: &Config) -> bool {
+        fs::read_to_string(self.rt.join("boot_auto_start"))
+            .map(|v| v.trim() == "1")
+            .unwrap_or_else(|_| c["AUTO_START"] == "1")
+    }
     fn finish_boot_wait(&self) {
         if self.boot_waiting() {
             self.clear_boot_wait();
@@ -364,7 +379,7 @@ impl App {
         }
         logs::cap_runtime(&self.rt);
     }
-    fn notify_state(&self, c: &Config, running: bool) {
+    fn notify_text(&self, c: &Config, text: &str) {
         if c["NOTIFY_ENABLED"] != "1" {
             return;
         }
@@ -373,7 +388,6 @@ impl App {
             self.log("通知 Dex 缺失，跳过通知");
             return;
         }
-        let text = if running { "正在运行" } else { "已停止" };
         let payload = format!(
             "TYPE|state\nTITLE|SMB Server\nTEXT|{text}\nBIGTEXT|{text}\nEND\n"
         );
@@ -430,6 +444,12 @@ impl App {
             }
         }
     }
+    fn notify_state(&self, c: &Config, running: bool) {
+        self.notify_text(c, if running { "正在运行" } else { "已停止" });
+    }
+    fn notify_waiting(&self, c: &Config) {
+        self.notify_text(c, "已暂停，等待可信网络");
+    }
     fn effective_path(&self, s: &str) -> String {
         for prefix in ["/sdcard", "/storage/emulated/0"] {
             if s == prefix || s.starts_with(&format!("{prefix}/")) {
@@ -483,7 +503,7 @@ impl App {
         }
         let socks = os::sockets(ps);
         let port = c["PORT"].parse().unwrap_or(445);
-        if c["BIND_INTERFACES"] == "0" && c["AUTO_START"] == "0" {
+        if c["BIND_INTERFACES"] == "0" && !self.active_auto_start(c) {
             return socks.contains(&("0.0.0.0".into(), port))
                 || socks.contains(&("::".into(), port));
         }
@@ -723,7 +743,7 @@ impl App {
             ("iface", iface.join(" ")),
             (
                 "bind",
-                if c["BIND_INTERFACES"] == "1" || c["AUTO_START"] == "1" {
+                if c["BIND_INTERFACES"] == "1" || self.active_auto_start(c) {
                     "yes"
                 } else {
                     "no"
@@ -816,8 +836,16 @@ impl App {
     }
     fn start(&self, c: &mut Config) -> Result<()> {
         if os::network()?.is_empty() {
+            if c["AUTO_RECONNECT"] == "1" {
+                self.halt()?;
+                c.insert("ENABLED".into(), "1".into());
+                config::save(&self.cfg(), c)?;
+                self.card()?;
+                return Ok(());
+            }
             return Err("没有可绑定的可信任局域网".into());
         }
+        self.clear_network_wait();
         self.prepare_logs()?;
         self.detach_current();
         use std::os::unix::fs::PermissionsExt;
@@ -929,21 +957,26 @@ impl App {
             serde_json::to_string(c)?.as_bytes(),
             0o600,
         )?;
+        self.clear_network_wait();
         self.log("START 就绪：已验证监听 socket 归属");
         self.notify_state(c, true);
         Ok(())
     }
     fn stop(&self, c: &mut Config) -> Result<()> {
         let was_running = self.pids().map(|p| !p.is_empty()).unwrap_or(false);
+        let was_waiting = self.network_wait_marker().exists()
+            || self.auto_reconnect_wait_marker().exists();
+        let was_active = was_running || was_waiting || c["ENABLED"] == "1";
         self.halt()?;
         self.clear_boot_wait();
+        self.clear_network_wait();
         c.insert("ENABLED".into(), "0".into());
         config::save(&self.cfg(), c)?;
         let _ = fs::remove_file(self.rt.join("interface_key"));
         for f in ["pending_auth_start"] {
             let _ = fs::remove_file(self.rt.join(f));
         }
-        if was_running {
+        if was_active {
             self.notify_state(c, false);
         }
         Ok(())
@@ -1153,6 +1186,7 @@ impl App {
             }
             "boot" => {
                 self.clean_legacy_watch_lock();
+                self.clear_network_wait();
                 {
                     let _lock = self.lock()?;
                     self.prepare_logs()?;
@@ -1161,6 +1195,11 @@ impl App {
                     self.log(&format!("设备名称同步启动失败：{error}"));
                 }
                 let auto_start = self.load()?["AUTO_START"] == "1";
+                config::atomic(
+                    &self.rt.join("boot_auto_start"),
+                    if auto_start { b"1" } else { b"0" },
+                    0o600,
+                )?;
                 if !auto_start {
                     let _lock = self.lock()?;
                     let mut c = self.load()?;
@@ -1173,12 +1212,6 @@ impl App {
                 self.wait_boot()?;
                 let _lock = self.lock()?;
                 let mut c = self.load()?;
-                if c["AUTO_START"] != "1" {
-                    self.stop(&mut c)?;
-                    watch::stop(self)?;
-                    self.card()?;
-                    return Ok(());
-                }
                 let network_ready = !os::network()?.is_empty();
                 let shares_ready = self.shares_ready(&c)?;
                 if !network_ready || !shares_ready {
@@ -1207,6 +1240,7 @@ impl App {
                 let mut c = self.load()?;
                 let old_name = c["NETBIOS_NAME"].clone();
                 let old_sync = c["DEVICE_NAME_SYNC"].clone();
+                let mut preserve_watcher = false;
                 match cmd {
                     "start" => self.start_or_reset(&mut c)?,
                     "stop" | "suspend_network" => {
@@ -1256,18 +1290,30 @@ impl App {
                             .as_secs();
                         config::atomic(&self.rt.join("private/smbpasswd"),format!("root:0:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX:{}:[U          ]:LCT-{:08X}:\n",hash.to_uppercase(),now).as_bytes(),0o600)?;
                         self.usermap(&c)?;
-                        if c["AUTH_MODE"] == "user"
-                            && (self.rt.join("pending_auth_start").exists()
-                                || !self.pids()?.is_empty())
-                        {
-                            self.halt()?;
-                            watch::stop(self)?;
-                            self.start_or_reset(&mut c)?;
+                        let waiting_auth = self.rt.join("pending_auth_start").exists();
+                        let running = !self.pids()?.is_empty();
+                        if c["AUTH_MODE"] == "user" && (waiting_auth || running) {
+                            if waiting_auth
+                                && !running
+                                && c["AUTO_RECONNECT"] == "0"
+                                && os::network()?.is_empty()
+                            {
+                                // The auth wait was already converted into a
+                                // pending start before AUTO_RECONNECT was turned
+                                // off. Keep the watcher and wait for the network.
+                                preserve_watcher = true;
+                                self.log("密码已设置：保留 watcher，继续等待可信网络");
+                            } else {
+                                self.halt()?;
+                                watch::stop(self)?;
+                                self.start_or_reset(&mut c)?;
+                            }
                         }
                     }
                     _ => unreachable!(),
                 };
                 let ensure_watcher = c["ENABLED"] == "1"
+                    && !preserve_watcher
                     && matches!(
                         cmd,
                         "start" | "restart" | "save_restart" | "set_password_hex"

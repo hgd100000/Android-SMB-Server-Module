@@ -2,9 +2,9 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v0.8`
-- versionCode：`65`
-- Rust 管理核心：`0.8.0`
+- 当前版本：`v1.0`
+- versionCode：`66`
+- Rust 管理核心：`1.0.0`
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
 - 架构：`arm64-v8a`
@@ -25,17 +25,15 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
-## v0.8（2026-12-16）主要改动
+## v1.0（2026-12-17）主要改动
 
-- 修复 Android 17 下经 SMB 写入根目录后，`/storage/emulated/0` 显示 0 字节的问题：watcher 在根目录文件关闭后用硬链接加 FUSE 原子替换刷新属性；服务启动时会扫描并修复已经存在的错误文件。
-- 修复 SMB 删除文件后 FUSE 仍显示旧文件、MediaStore 仍有旧记录的问题：删除事件会清除 FUSE ghost，并触发被删除媒体路径的扫描。
-- 共享的实际数据写入路径仍为底层 `/data/media/0`，不把整个共享切到 FUSE。
-- 新增内部存储媒体库自动扫描：监听非 Android、非隐藏目录中的音频、视频、图片、PDF 文件，批量触发 MediaStore 扫描；根目录媒体文件也支持新文件扫描。跳过 `.thumbnails` 等 MediaProvider 隐藏目录，避免扫描器自触发。
-- 共享设置新增逐共享启用开关；关闭的共享保留配置但不写入 `smb.conf`，关闭所有共享时服务仍可运行但不暴露共享。
-- FUSE 修复增加挂载类型检测，仅对 FUSE 挂载执行；旧版 Android 的 sdcardfs 等非 FUSE 挂载只记录一行跳过。
-- 日志只保留本次开机期间，重启自动清除并移除历史归档；运行日志单文件超过 1 MiB 自动截断，媒体扫描 `am` 调用有 30 秒超时。
-- 在 PLK110（Android 17）和 8T（Android 14）完成主要场景验证，Rust 单元测试 26 项通过。
-- 模块版本 `v0.8`（`versionCode 65`），Rust 管理核心 `0.8.0`。
+- 新增独立的 `AUTO_RECONNECT` 开关，默认关闭；与 `AUTO_START` 分离。
+- 服务运行中断网时停止 SMB 相关进程、保留低功耗 watcher；可信网络恢复后自动重启 SMB。
+- 支持无网络手动启动等待；手动停止始终结束 watcher；运行中关闭 `AUTO_RECONNECT` 不会重启当前 SMB，等待网络时关闭会立即结束等待，等待存储或密码时保持等待。
+- 当前开机由 `AUTO_START=1` 拉起 watcher 后，运行中修改 `AUTO_START` 只影响下次开机。
+- 低功耗等待期间停止媒体扫描、FUSE 与存储属性监听；通知新增“已暂停，等待可信网络”。
+- 修复运行中切换 `AUTO_START`/`AUTO_RECONNECT` 导致 watcher 重启 SMB，以及等待密码时设置密码中断 watcher 的问题。
+- 8T 实测断网暂停/恢复、无网络手动启动、手动停止、关闭开关、密码等待和模拟开机流程；Rust 单元测试 28 项通过，系统通知由维护者手动验证。
 
 完整历史及更早版本记录见 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md)。
 
@@ -60,8 +58,8 @@
 - 支持设置 SMB2/SMB3 最低与最高协议。
 - LAN Guard：只在可信局域网接口上启动服务。
 - 原生 rtnetlink、inotify、pidfd 事件监听，不使用周期轮询。
-- 监听器随手动启动或开机自启流程按需拉起；断网 3 秒复核后停止服务并退出。
-- 断网退出后不会因重新联网而自动启动。
+- 监听器随手动启动或开机自启流程按需拉起；断网 3 秒复核后，按 `AUTO_RECONNECT` 决定保留等待或停止退出。
+- 网络恢复自动重连默认关闭；开启后断网只暂停 SMB 进程并保留低功耗监听器。
 - 进程脱离管理器 cgroup，划掉管理器多任务卡片不会连带杀死 SMB 服务。
 - 启动时确认服务进程实际持有监听 socket。
 - Windows 目录变更即时通知。
@@ -96,7 +94,7 @@
 
 所有启动路径都会检查可信局域网：开机自启、手动启动、重启与配置变更后的重启。没有可信局域网时不会启动 `smbd`。
 
-`AUTO_START=1` 时，开机流程会在 `sys.boot_completed` 后检查可信局域网和共享存储：条件不满足时保持等待，网络出现且共享存储解锁后自动启动。等待由 watcher 的事件循环完成，不使用周期轮询。服务运行期间可信局域网断开时，监听器在 3 秒后复核；确认仍无局域网后停止全部服务并退出。此后重新联网不会自动启动，必须手动启动，或等下一次开机且 `AUTO_START=1`。
+`AUTO_START=1` 时，开机流程会在 `sys.boot_completed` 后检查可信局域网和共享存储：条件不满足时保持等待，网络出现且共享存储解锁后自动启动。等待由 watcher 的事件循环完成，不使用周期轮询。服务运行期间可信局域网断开时，监听器在 3 秒后复核；`AUTO_RECONNECT=1` 时暂停 SMB 相关进程并保留低功耗 watcher，网络恢复后自动重启；`AUTO_RECONNECT=0` 时停止服务并退出，之后必须手动启动或等下一次开机。手动停止始终结束 watcher。
 
 ### 认证模式
 
@@ -180,6 +178,7 @@
 
 ```ini
 AUTO_START=0
+AUTO_RECONNECT=0
 ENABLED=0
 NOTIFY_ENABLED=0
 MIN_PROTOCOL=SMB2_02
@@ -265,8 +264,21 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 
 - 有可信局域网且共享存储已可用：执行正常启动流程，并拉起唯一的原生监听器；
 - 没有可信局域网，或共享存储尚未解锁：保持等待；网络出现且共享存储可用后自动启动；
-- 等待期间修改 `AUTO_START=0` 或手动停止：取消等待并退出；
-- 断网 3 秒后停止服务并退出监听器；之后重新联网不会自动恢复。
+- 当前开机已由 `AUTO_START=1` 拉起 watcher 时，运行中关闭 `AUTO_START` 不影响本次开机等待，只在下次开机不再拉起；
+- `AUTO_RECONNECT=1` 时断网暂停 SMB 进程并等待网络恢复；`AUTO_RECONNECT=0` 时断网 3 秒后停止服务并退出监听器；
+- 手动停止始终结束等待并终止 watcher。
+
+### 网络恢复自动重连
+
+`AUTO_RECONNECT` 默认关闭。开启后：
+
+- 断网 3 秒复核后终止 smbd、RPC、WSD、nmbd 和多播锁；
+- 保持 `ENABLED=1`，保留低功耗 watcher；
+- 可信网络恢复后检查存储与认证并重新启动 SMB；
+- 等待期间只保留网络与配置监听，媒体扫描和 FUSE 监听仅在 SMB 服务运行时启动；
+- `AUTO_RECONNECT=1` 时无网络手动启动会写入 `ENABLED=1` 并等待，网络恢复后启动；
+- 手动停止始终写入 `ENABLED=0` 并终止 watcher；
+- 运行中关闭 `AUTO_RECONNECT` 不会立即停止当前 SMB，下一次断网才按关闭状态处理；若已经在等待网络则立即结束等待并停止 watcher；等待存储解锁或密码时保持等待。
 
 ### 协议与接口
 
@@ -285,7 +297,7 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 
 不接受 `0.0.0.0/0` 作为额外绑定；填入手机地址但掩码不匹配时，会使用当前实际掩码。没有可绑定的可信局域网时，不会只靠短暂出现的 PID 回报启动成功。
 
-`interfaces` 列表始终包含 `127.0.0.1/8`（loopback），用于保留本机 SMB 访问。当前实现中，`BIND_INTERFACES=1` 或 `AUTO_START=1` 时会生成 `bind interfaces only = yes`；两者都为 `0` 时 Samba 改为监听全部接口，此时 loopback 仍会被监听。
+`interfaces` 列表始终包含 `127.0.0.1/8`（loopback），用于保留本机 SMB 访问。当前实现中，`BIND_INTERFACES=1` 或本次开机启动时的 `AUTO_START=1` 时会生成 `bind interfaces only = yes`；两者都为 `0` 时 Samba 改为监听全部接口，此时 loopback 仍会被监听。运行中修改 `AUTO_START` 只影响下次开机。
 
 WebUI 设置会实时保存。服务运行中修改共享、共享名称或路径时，会触发重启；其他需要重启的设置也会自动应用。通知总开关只影响通知，不会触发 SMB 重启。
 
@@ -451,11 +463,11 @@ su
 - 启停、设置与认证操作共用 flock；监听器使用非阻塞 `watch.lock` 保证单实例。设置使用同目录临时文件、fsync 与 rename 保存。
 - 启动、停止、通知发送和监听器终止都有超时；进程退出后内核会释放 `flock`。控制锁本身是阻塞互斥，当前持锁路径中没有无超时的外部等待；停止/重启时可能短暂排队，但未发现模块内永久自锁。
 - 监听器接收 rtnetlink、inotify、CE 属性与 master pidfd 事件；服务运行中遇到配置变更或 `smbd` 崩溃时继续按原有重试策略恢复。
-- 监听器只在服务启动时存在，断网确认停止后立即退出；不会因为网络恢复而自动重新拉起 `smbd`。
+- 监听器按 `AUTO_START` 和 `AUTO_RECONNECT` 的状态存活；开启自动重连时断网保留低功耗等待，手动停止始终终止监听器。
 - 异常记录写入 `module.log`；Samba 标准输出与错误输出保留在 `runtime/log`。
 - FUSE 修复启动时通过 `statfs` 检测 `/storage/emulated/0` 的挂载类型；非 FUSE 挂载（例如旧版 Android 的 sdcardfs）只记录一行“跳过”，不执行 FUSE rename/unlink 逻辑。
 - 停止服务时会通过 pidfd 发送 SIGTERM，超时后发送 SIGKILL 并等待退出；覆盖 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg`、`wsdd2`、原生/Java WSD 多播锁辅助进程和监听器，并清理已退出 Samba worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件。主界面的“停止 SMB 服务”和维护中心的“停止全部相关服务”执行同一完整流程；一次性通知辅助进程会在停止命令返回前完成或超时回收，不常驻。
-- 系统通知默认关闭；开启后启动成功显示“SMB Server／正在运行”，停止后更新为“SMB Server／已停止”。每次发送都启动一次性 `app_process`，直接调用现有通知 Dex，使用独立会话并迁入根 cgroup，最多等待 3 秒，超时则回收，无常驻通知服务。
+- 系统通知默认关闭；开启后启动成功显示“SMB Server／正在运行”，断网等待显示“已暂停，等待可信网络”，手动停止显示“已停止”。每次发送都启动一次性 `app_process`，直接调用现有通知 Dex，使用独立会话并迁入根 cgroup，最多等待 3 秒，超时则回收，无常驻通知服务。
 - 关闭通知开关后不再发送新通知；已经显示的通知无法由现有 Dex 撤回，需要用户手动划掉。通知正文使用简体，标题为 `SMB Server`；通知渠道名为英文 `SMB Server`。
 - 没有常驻定时巡检。Samba 自身的连接与协议计时器仍可能使用 CPU／网络，不宣称整个服务零功耗。
 
@@ -476,7 +488,9 @@ control.sh start / restart / save_restart
 
 smbctl watch（原生单进程监听器）
   → rtnetlink + inotify + pidfd + CE 属性事件
-  → 断网 3 秒复核 → 停止服务、写 ENABLED=0、刷新卡片、退出
+  → 断网 3 秒复核
+  → AUTO_RECONNECT=1：停止 SMB 进程、保留低功耗 watcher、等待网络
+  → AUTO_RECONNECT=0：停止服务、写 ENABLED=0、退出
 
 smbd → samba-dcerpcd → rpcd_classic / rpcd_lsad / rpcd_winreg
 ```
@@ -552,7 +566,7 @@ Samba 4.25.3 构建示例：
 python scripts/package_module.py
 ```
 
-输出到 `dist/SMB-Server-V0.8.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/SMB-Server-V1.0.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 

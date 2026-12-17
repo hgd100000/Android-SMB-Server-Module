@@ -112,9 +112,18 @@
                 <div class="setting-main">
                     <div>
                         <div class="setting-title" data-i18n="autoStart">开机自动启动</div>
-                        <div class="setting-sub" data-i18n="autoStartDesc">开机后若存在可信任局域网，会自动启动 smbd。</div>
+                        <div class="setting-sub" data-i18n="autoStartDesc">开机时拉起常驻监听；运行中关闭只影响下次开机。</div>
                     </div>
                     <label class="toggle"><input type="checkbox" id="conf-AUTO_START"><span class="slider"></span></label>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-main">
+                    <div>
+                        <div class="setting-title" data-i18n="autoReconnect">网络恢复自动重连</div>
+                        <div class="setting-sub" data-i18n="autoReconnectDesc">服务运行中断网时暂停 SMB 并保留低功耗监听，网络恢复后自动重启；手动停止会结束监听。</div>
+                    </div>
+                    <label class="toggle"><input type="checkbox" id="conf-AUTO_RECONNECT"><span class="slider"></span></label>
                 </div>
             </div>
         </div>

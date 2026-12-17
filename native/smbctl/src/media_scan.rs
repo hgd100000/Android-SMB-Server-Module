@@ -7,6 +7,11 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const LOWER_ROOT: &str = "/data/media/0";
@@ -27,22 +32,70 @@ enum Target {
     Dir(PathBuf),
 }
 
-pub fn spawn(app: App) {
-    let fallback = app.clone();
-    if let Err(error) = std::thread::Builder::new()
-        .name("media-scan".into())
-        .spawn(move || {
-            let result = run(&app);
-            if let Err(error) = result {
-                app.log(&format!("媒体扫描监听器失败：{error}"));
+pub struct Handle {
+    stop_fd: Arc<OwnedFd>,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Handle {
+    pub fn stop(&mut self) {
+        if !self.stop.load(Ordering::Relaxed) {
+            self.stop.store(true, Ordering::Relaxed);
+            let one = 1u64;
+            unsafe {
+                libc::write(self.stop_fd.as_raw_fd(), (&one as *const u64).cast(), 8);
             }
-        })
-    {
-        fallback.log(&format!("媒体扫描线程启动失败：{error}"));
+        }
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.thread.as_ref().is_none_or(|thread| thread.is_finished())
     }
 }
 
-fn run(app: &App) -> Result<()> {
+impl Drop for Handle {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+pub fn spawn(app: App) -> Option<Handle> {
+    let fallback = app.clone();
+    let raw = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
+    if raw < 0 {
+        fallback.log(&format!(
+            "媒体扫描停止事件创建失败：{}",
+            io::Error::last_os_error()
+        ));
+        return None;
+    }
+    let stop_fd = Arc::new(unsafe { OwnedFd::from_raw_fd(raw) });
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_thread = stop.clone();
+    let stop_fd_thread = stop_fd.clone();
+    let thread = match std::thread::Builder::new()
+        .name("media-scan".into())
+        .spawn(move || {
+            let result = run(&app, &stop_fd_thread, &stop_thread);
+            if let Err(error) = result {
+                app.log(&format!("媒体扫描监听器失败：{error}"));
+            }
+        }) {
+        Ok(thread) => Some(Handle {
+            stop_fd,
+            stop,
+            thread: Some(thread),
+        }),
+        Err(error) => {
+            fallback.log(&format!("媒体扫描线程启动失败：{error}"));
+            None
+        }
+    };
+    thread
+}
+
+fn run(app: &App, stop_fd: &OwnedFd, stop: &AtomicBool) -> Result<()> {
     let raw = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
     if raw < 0 {
         return Err(io::Error::last_os_error().into());
@@ -66,12 +119,22 @@ fn run(app: &App) -> Result<()> {
                     .max(0) as i32
             })
             .unwrap_or(-1);
-        let mut pfd = libc::pollfd {
-            fd: fd.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        let ready = unsafe { libc::poll(&mut pfd, 1, timeout) };
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        let mut pfd = [
+            libc::pollfd {
+                fd: fd.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: stop_fd.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            },
+        ];
+        let ready = unsafe { libc::poll(pfd.as_mut_ptr(), 2, timeout) };
         if ready < 0 {
             let error = io::Error::last_os_error();
             if error.kind() == io::ErrorKind::Interrupted {
@@ -79,7 +142,10 @@ fn run(app: &App) -> Result<()> {
             }
             return Err(error.into());
         }
-        if ready > 0 && pfd.revents & libc::POLLIN != 0 {
+        if ready > 0 && pfd[1].revents & libc::POLLIN != 0 {
+            break;
+        }
+        if ready > 0 && pfd[0].revents & libc::POLLIN != 0 {
             read_events(
                 app,
                 fd.as_raw_fd(),
@@ -90,10 +156,11 @@ fn run(app: &App) -> Result<()> {
             )?;
         }
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-            flush(app, &mut pending);
+            flush(app, &mut pending, stop);
             deadline = None;
         }
     }
+    Ok(())
 }
 
 fn read_events(
@@ -266,8 +333,11 @@ fn enqueue_existing_root_media(
     }
 }
 
-fn flush(app: &App, pending: &mut BTreeSet<Target>) {
+fn flush(app: &App, pending: &mut BTreeSet<Target>, stop: &AtomicBool) {
     for target in std::mem::take(pending) {
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
         let path = match target {
             Target::File(path) | Target::Dir(path) => path,
         };

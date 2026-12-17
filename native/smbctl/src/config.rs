@@ -23,6 +23,7 @@ pub const MAX_SHARES: usize = 32;
 
 pub const DEFAULTS: &[(&str, &str)] = &[
     ("AUTO_START", "0"),
+    ("AUTO_RECONNECT", "0"),
     ("ENABLED", "0"),
     ("NOTIFY_ENABLED", "0"),
     ("MIN_PROTOCOL", "SMB2_02"),
@@ -267,6 +268,7 @@ pub fn validate(c: &Config) -> Result<()> {
     }
     for k in [
         "AUTO_START",
+        "AUTO_RECONNECT",
         "ENABLED",
         "NOTIFY_ENABLED",
         "BIND_INTERFACES",
@@ -552,6 +554,14 @@ mod tests {
         let c = parse("NOTIFY_ENABLED=1\n").unwrap();
         assert_eq!(c["NOTIFY_ENABLED"], "1");
         assert!(parse("NOTIFY_ENABLED=2\n").is_err());
+    }
+
+    #[test]
+    fn auto_reconnect_switch_defaults_off_and_validates() {
+        let c = parse("").unwrap();
+        assert_eq!(c["AUTO_RECONNECT"], "0");
+        assert_eq!(parse("AUTO_RECONNECT=1\n").unwrap()["AUTO_RECONNECT"], "1");
+        assert!(parse("AUTO_RECONNECT=yes\n").is_err());
     }
 
     #[test]

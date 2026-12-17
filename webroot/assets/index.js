@@ -17,9 +17,10 @@
         waitingNetwork:"等待可信任區域網路",
         waitingNetworkAndStorage:"等待可信任區域網路與儲存解鎖",
         shareInvalid:"請完整填寫分享名稱與路徑，並確認名稱不重複。",
-        autoStartDesc:"開機後等待可信任區域網路與儲存解鎖，條件滿足後自動啟動 smbd。",
+        autoStartDesc:"開機時拉起常駐監聽；執行中關閉只影響下次開機。",
+        autoReconnect:"網路恢復自動重連", autoReconnectDesc:"服務執行中斷網時暫停 SMB 並保留低功耗監聽，網路恢復後自動重啟；手動停止會結束監聽。",
         notifySettings:"系統通知", notifyEnabled:"啟用系統通知",
-        notifyEnabledDesc:"僅保留一條 SMB Server 通知：執行時顯示執行狀態，停止後更新為已停止。關閉後不再傳送新通知；已顯示的通知需手動滑掉。"
+        notifyEnabledDesc:"僅保留一條 SMB Server 通知：執行時顯示運行狀態，等待網路時顯示已暫停，手動停止後更新為已停止。關閉後不再傳送新通知；已顯示的通知需手動滑掉。"
     });
     Object.assign(I18N["zh-Hans"], {
         addShare:"添加共享", removeShare:"删除", shareLabel:"共享",
@@ -28,9 +29,10 @@
         waitingNetwork:"等待可信任局域网",
         waitingNetworkAndStorage:"等待可信任局域网与存储解锁",
         shareInvalid:"请完整填写共享名称与路径，并确认名称不重复。",
-        autoStartDesc:"开机后等待可信任局域网与存储解锁，条件满足后自动启动 smbd。",
+        autoStartDesc:"开机时拉起常驻监听；运行中关闭只影响下次开机。",
+        autoReconnect:"网络恢复自动重连", autoReconnectDesc:"服务运行中断网时暂停 SMB 并保留低功耗监听，网络恢复后自动重启；手动停止会结束监听。",
         notifySettings:"系统通知", notifyEnabled:"启用系统通知",
-        notifyEnabledDesc:"仅保留一条 SMB Server 通知：运行时显示运行状态，停止后更新为已停止。关闭后不再发送新通知；已显示的通知需手动划掉。"
+        notifyEnabledDesc:"仅保留一条 SMB Server 通知：运行时显示运行状态，等待网络时显示已暂停，手动停止后更新为已停止。关闭后不再发送新通知；已显示的通知需手动划掉。"
     });
     Object.assign(I18N["en"], {
         addShare:"Add share", removeShare:"Remove", shareLabel:"Share",
@@ -39,9 +41,10 @@
         waitingNetwork:"Waiting for a trusted LAN",
         waitingNetworkAndStorage:"Waiting for a trusted LAN and storage unlock",
         shareInvalid:"Enter a unique name and path for every share.",
-        autoStartDesc:"At boot, wait for a trusted LAN and storage unlock, then start smbd automatically.",
+        autoStartDesc:"Starts the resident watcher at boot; turning it off while running only affects the next boot.",
+        autoReconnect:"Reconnect after network recovery", autoReconnectDesc:"Pauses SMB while keeping a low-power watcher when the network drops, then restarts it when the network returns; a manual stop ends the watcher.",
         notifySettings:"System notifications", notifyEnabled:"Enable system notifications",
-        notifyEnabledDesc:"Keep a single SMB Server notification: running state while active, updated to stopped after shutdown. Turning it off stops new notifications; an existing notification must be dismissed manually."
+        notifyEnabledDesc:"Keep a single SMB Server notification: running while active, paused while waiting for network, and stopped after a manual stop. Turning it off stops new notifications; an existing notification must be dismissed manually."
     });
     Object.assign(I18N["zh-Hant"], {
         netbiosName:"WSD 設備名稱",
@@ -146,6 +149,7 @@
         },
         fields: {
             AUTO_START: $('conf-AUTO_START'),
+            AUTO_RECONNECT: $('conf-AUTO_RECONNECT'),
             NOTIFY_ENABLED: $('conf-NOTIFY_ENABLED'),
             MIN_PROTOCOL: $('conf-MIN_PROTOCOL'),
             MAX_PROTOCOL: $('conf-MAX_PROTOCOL'),

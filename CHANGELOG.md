@@ -1,3 +1,30 @@
+# v1.0（2026-12-17）
+
+- 新增独立的 `AUTO_RECONNECT` 开关，默认关闭；与 `AUTO_START` 分离，`AUTO_START` 只控制开机流程。
+- `AUTO_RECONNECT=1` 时，服务运行中断网会停止 smbd、RPC、WSD、nmbd 和多播锁，保留随本次开机运行的低功耗 watcher 并保持 `ENABLED=1`；可信网络恢复后重新检查存储和认证并启动 SMB。
+- 支持无网络手动启动：`AUTO_RECONNECT=1` 时写入 `ENABLED=1`、拉起 watcher 并等待网络；`AUTO_RECONNECT=0` 保持原来的失败提示。
+- 手动停止始终写入 `ENABLED=0` 并终止 watcher。关闭 `AUTO_RECONNECT` 时，运行中的 SMB 不立即停止，下一次断网才按关闭状态处理；若已经在等待网络则立即结束等待并停止 watcher；等待存储或密码时保持等待。
+- 当前开机由 `AUTO_START=1` 拉起的 watcher 不因运行中关闭 `AUTO_START` 而退出，当前开机继续等待网络并在恢复后启动；只有下次开机不再拉起。当前开机的接口绑定判断也保留本次开机启动时的 `AUTO_START`。
+- 低功耗等待期间只保留网络和配置监听；媒体扫描、FUSE 监听和存储属性监听按需启停，断网时停止 SMB 相关进程并释放多播锁。
+- 通知新增“已暂停，等待可信网络”状态；开机无网络也会显示；手动停止显示“已停止”，网络恢复后显示“正在运行”。
+- 修复运行中切换 `AUTO_START`/`AUTO_RECONNECT` 被误判为配置变更并重启 SMB 的问题。
+- 修复 `AUTO_RECONNECT=0` 且无网络时，等待密码过程中设置密码会中断 watcher 的问题；现在保留原 watcher 并继续等待网络。
+- 在 OnePlus 8T（Android 14／APatch）实测断网暂停与恢复、无网络手动启动、手动停止、关闭开关、等待网络/密码、运行中开关变更和模拟开机流程；Rust 单元测试 28 项通过，系统通知由维护者手动验证。
+- 模块版本调整为 `v1.0`（`versionCode 66`）；Rust 管理核心为 `1.0.0`。
+
+# v1.0beta1（2026-12-17）
+
+> 本地测试版，未发布；`versionCode` 沿用 v0.8 的 65。
+
+- 新增独立的 `AUTO_RECONNECT` 开关，默认关闭；与 `AUTO_START` 分离，`AUTO_START` 只控制开机流程。
+- `AUTO_RECONNECT=1` 时，服务运行中断网会停止 smbd、RPC、WSD、nmbd 和多播锁，保留随本次开机运行的低功耗 watcher，保持 `ENABLED=1`；可信网络恢复后重新检查存储和认证并启动 SMB。
+- 支持无网络手动启动：`AUTO_RECONNECT=1` 时写入 `ENABLED=1`、拉起 watcher 并等待网络；`AUTO_RECONNECT=0` 保持原来的失败提示。
+- 手动停止始终写入 `ENABLED=0` 并终止 watcher；关闭 `AUTO_RECONNECT` 时，运行中的 SMB 不立即停止，下一次断网按关闭状态处理；已经在等待网络则立即结束等待并停止 watcher；等待存储或密码时保持等待。
+- 当前开机由 `AUTO_START=1` 拉起的 watcher 不因运行中关闭 `AUTO_START` 而退出，当前开机继续等待网络并在恢复后启动；只有下次开机不再拉起。
+- 低功耗等待期间只保留网络和配置监听；媒体扫描、FUSE 监听及后台存储监听仅在 SMB 服务运行时启用，断网时停止 SMB 相关进程并释放多播锁。
+- 通知新增“已暂停，等待可信网络”状态；开机无网络也会显示；手动停止显示“已停止”，网络恢复后显示“正在运行”。
+- 模块版本调整为 `v1.0beta1`（`versionCode 65`）；Rust 管理核心调整为 `1.0.0`。
+
 # v0.8（2026-12-16）
 
 - 修复 Android 17 下经 SMB 写入根目录后，`/storage/emulated/0` 显示 0 字节的问题：watcher 在文件关闭后用硬链接加 FUSE 原子替换刷新属性，启动时也会扫描并修复已有错误文件；共享数据路径仍使用 `/data/media/0`，不整体切换到 FUSE。
