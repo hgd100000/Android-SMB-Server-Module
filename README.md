@@ -572,7 +572,7 @@ docs/                            验证记录与界面截图
 Windows 下重新编译 Rust 管理核心：
 
 ```powershell
-./native/build.ps1 -Ndk C:/path/to/android-ndk-r30
+./native/build.ps1 -Ndk <NDK r30 路径>
 python scripts/package_module.py
 ```
 
@@ -581,25 +581,22 @@ python scripts/package_module.py
 WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构建：
 
 ```powershell
-./native/wsdd2/build.ps1 -Ndk C:/path/to/android-ndk-r30
-./native/wsdlock/build-native.ps1 -Ndk C:/path/to/android-ndk-r30
+./native/wsdd2/build.ps1 -Ndk <NDK r30 路径>
+./native/wsdlock/build-native.ps1 -Ndk <NDK r30 路径>
 ```
 
 本版使用 Samba 4.25.3 源码重新编译 `smbd`、`nmbd`、四个 RPC 辅助程序和测试用 `smbclient`，模块只打包前六个服务器 ELF；同时更新 Rust 管理核心、WebUI、模块入口脚本和元数据。
 
-便携工具链统一放在共享的 `DSH-Tools` 目录（本机为 `D:\ETC\DSHWork\DSH-Tools`，用户级 `DSH_TOOLS` 指向该目录）。通知 Dex 使用该目录中的 JDK 17 与 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio：
+通知 Dex 可使用 JDK 17 与 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio。构建前设置 `JAVA_HOME` 和 `ANDROID_HOME`：
 
 ```powershell
-. "$env:DSH_TOOLS\env.ps1"
 ./native/notify/build.ps1 -Sdk $env:ANDROID_HOME
 ./native/wsdlock/build.ps1 -Sdk $env:ANDROID_HOME
 ```
 
-Samba 4.25.3 构建示例（构建缓存放在工作目录，不写入工具目录）：
+Samba 4.25.3 构建示例：
 
 ```powershell
-. "$env:DSH_TOOLS\env.ps1"
-$env:DSH_SAMBA_BUILD_CACHE = "D:\ETC\DSHWork\Android-SMB-Server-Module\build-cache"
 ./build/build.ps1 -DeviceSerial <ARM64 设备序列号>
 ```
 
@@ -613,7 +610,7 @@ python scripts/package_module.py
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 
-Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本版使用 Samba 4.25.3 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存可通过 `DSH_SAMBA_BUILD_CACHE` 指向工作目录，便携工具仍放在 `DSH-Tools`。
+Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本版使用 Samba 4.25.3 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存目录、ADB、MSYS2、GPG 等环境路径按脚本和环境变量自行配置。
 
 ## 许可与第三方组件
 
