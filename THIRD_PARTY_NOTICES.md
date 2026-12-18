@@ -5,7 +5,7 @@
 ## 1. 上游项目与通知组件
 
 - **上游项目**：[YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU)，许可证 **GPL-3.0**；上游的 `LICENSE`、Git 历史和版本 Tag 均保留。
-- 本项目是其 fork；原作者署名和原始许可声明继续保留。
+- 本项目是基于该上游项目的衍生作品；上游原始署名、许可证和 Git 提交历史继续保留。详见 [NOTICE.md](NOTICE.md)。
 - **通知发送组件**：`native/notify` 改编自 [YAWAsau/Mount_plus](https://github.com/YAWAsau/Mount_plus) 的 `dex_notify/app/src/main/java/com/xayah/dex/NotificationUtil.java`。该改编组件已存在于上游 SMB 仓库中并随上游以 GPLv3 发布；Mount_plus 仓库自身当前没有独立的许可证文件。若后续直接从 Mount_plus 获取新版本代码，建议先确认授权。来源说明见 [native/notify/README.md](native/notify/README.md)。
 
 ## 2. 本项目许可证说明
