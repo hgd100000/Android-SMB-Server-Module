@@ -1,7 +1,7 @@
 id=smbdwebui
 name=SMB Server
-version=v1.2beta5
-versionCode=67
+version=v1.2
+versionCode=68
 author=Neet
 minMagisk=26402
 description=状态：已停止｜地址：无｜模式：匿名模式
