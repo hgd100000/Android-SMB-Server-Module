@@ -2,7 +2,7 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.2`
+- 当前版本：`v1.3beta1`
 - versionCode：`68`
 - Rust 管理核心：`1.0.0`
 - 作者：Neet
@@ -28,6 +28,10 @@
 ## 上游来源与署名
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
+
+## v1.3beta1 主要改动
+
+- 设置和高级页面改为单列卡片布局，宽屏下保持一致的内容宽度，避免双列卡片错位。
 
 ## v1.2（2026-12-19）主要改动
 

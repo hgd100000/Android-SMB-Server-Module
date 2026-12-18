@@ -1337,8 +1337,7 @@ a:focus-visible,
     padding: 20px 24px;
   }
 
-  .two-col,
-  .page-grid {
+  .two-col {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
