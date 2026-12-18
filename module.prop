@@ -1,7 +1,7 @@
 id=android-smb-server
-name=SMB Server
-version=v1.3beta2
-versionCode=68
+name=Android SMB Server
+version=v1.3
+versionCode=69
 author=Neet
 minMagisk=26402
 description=状态：已停止｜地址：无｜模式：匿名模式

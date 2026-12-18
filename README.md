@@ -2,8 +2,9 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.3beta2`
-- versionCode：`68`
+- 当前版本：`v1.3`
+- versionCode：`69`
+- 模块名称：`Android SMB Server`
 - 模块 ID：`android-smb-server`
 - Rust 管理核心：`1.0.0`
 - 作者：Neet
@@ -30,15 +31,13 @@
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
 
-## v1.3beta2 主要改动
+## v1.3（2026-12-19）主要改动
 
-- 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`。
-- 当前分支只支持全新安装，不包含旧模块自动迁移。
-- 通知、WSD、WebUI 存储和 Samba 运行时路径已与旧模块 ID 解耦。
-
-## v1.3beta1 主要改动
-
-- 设置和高级页面改为单列卡片布局，宽屏下保持一致的内容宽度，避免双列卡片错位。
+- 模块名称改为 `Android SMB Server`。
+- 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`；模块路径、WebUI、Samba 运行时路径、通知和 WSD 标识均已与模块 ID 解耦。
+- 从旧 ID `smbdwebui` 更新时，新包会作为 `android-smb-server` 安装，不会自动替换或卸载旧模块，旧数据也不会自动迁移；具体步骤见“安装 → 从旧模块 ID 升级”。
+- Samba 4.25.3 已重新编译，模块目录和默认日志目录改为运行时环境变量注入。
+- 设置和高级页面改为单列卡片布局，宽屏下沿用统一的 1040px 页面宽度，避免双列卡片高度不一致造成的错位。
 
 ## v1.2（2026-12-19）主要改动
 
@@ -178,7 +177,7 @@
 
 本模块不依赖 Zygisk 或 metamodule。模块安装脚本使用 Magisk 兼容的 `customize.sh`／`set_perm` 接口；APatch、KernelSU Next 和 KernelSU 分支沿用这套模块格式。通知与多播锁辅助进程使用 root 权限的 `app_process`/系统 Binder，已在 KernelSU 与 APatch 上实测；APatch 管理器已识别模块 WebUI（`web=true`），但 WebUI 页面本身尚未实际打开验证。
 
-当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；Android 9 使用 Java 多播锁回退。当前真机验证覆盖 Android 14（APatch）与 Android 17（KernelSU，含原生热安装）；其他 Android 版本、ROM 与 Root 管理器尚未逐一验证。
+当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；Android 9 使用 Java 多播锁回退。当前真机验证覆盖 Android 14（APatch）与 Android 17（KernelSU，含原生热安装、`android-smb-server` 全新安装及旧配置迁移）；其他 Android 版本、ROM 与 Root 管理器尚未逐一验证。
 
 ## 安装
 
@@ -189,13 +188,30 @@
 
 本模块没有 system overlay。安装程序会把新版内容同步到正式模块目录。KernelSU 安装器支持热安装时，升级后由 `hotinstall.sh` 激活；若安装器不支持或激活失败，仍需重启。
 
-当前模块 ID 已改为 `android-smb-server`，数据目录固定为 `/data/adb/android-smb-server`。从旧 ID 安装不会自动迁移配置或密码；需要全新安装时请手动迁移 `config.conf`、`runtime/private/smbpasswd` 和 `runtime/private/username.map`。
+### 从旧模块 ID `smbdwebui` 升级
+
+本版本模块 ID 已改为 `android-smb-server`。从旧 ID 更新时，新包会被安装为新的 `android-smb-server` 模块，不会自动替换或卸载旧模块，旧数据目录 `/data/adb/smbdwebui` 也不会自动迁移。
+
+1. 先在旧模块 WebUI 导出配置备份；如果要保留原 SMB 密码，备份以下文件：
+   - `/data/adb/smbdwebui/config.conf`
+   - `/data/adb/smbdwebui/runtime/private/smbpasswd`
+   - `/data/adb/smbdwebui/runtime/private/username.map`
+   - `/data/adb/smbdwebui/runtime/private/secrets.tdb`
+2. 停止并禁用旧模块 `smbdwebui`，避免两个模块同时占用端口。
+3. 安装 `SMB-Server-V1.3.zip`。安装后模块列表会出现新的 `android-smb-server`，旧的 `smbdwebui` 仍然存在。
+4. 停止新模块后，把上述文件复制到 `/data/adb/android-smb-server/` 对应位置，再启动新模块；也可以在新模块中先设置 SMB 密码，再在 WebUI 中导入配置备份。配置备份不包含密码哈希。
+5. 确认新模块运行正常后，再卸载旧模块。旧模块的卸载脚本会删除 `/data/adb/smbdwebui`。
+
+> 如需保留原来的 SMB 密码，推荐直接复制 `config.conf` 和 `runtime/private/` 下的 `smbpasswd`、`username.map`、`secrets.tdb`；只导入 JSON 配置备份不会恢复密码。
+>
+> 固定数据目录 `/data/adb/android-smb-server` 会被后续模块 ID 共用；当前 `uninstall.sh` 仍会删除该目录。以后再次更换模块 ID 时，卸载旧模块前需要先备份配置与密码，或先调整卸载逻辑。
 
 ## 模块自动更新
 
 本版本在 `module.prop` 中增加了 `updateJson`，指向本仓库的 [`update.json`](https://raw.githubusercontent.com/hgd100000/Android-SMB-Server-Module/main/update.json)。支持 `updateJson` 的模块管理器会读取该清单，并从 GitHub Release 下载新版本。
 
 - 自动更新只对已经安装带 `updateJson` 的版本生效；旧版本需要手动安装一次本版本后，才能启用后续自动更新。
+- 本版本发布后，旧 ID `smbdwebui` 的更新器也会读取同一个 `update.json`；旧用户看到更新提示后，请按“安装 → 从旧模块 ID `smbdwebui` 升级”操作，不要直接把旧模块当作已被替换。
 - 更新清单包含 `version`、`versionCode`、`zipUrl` 与 `changelog`；`zipUrl` 指向对应 Release 的安装包，`changelog` 指向该版本的更新日志。
 - 发布新版本时，需要同步递增 `module.prop` 的 `version`/`versionCode`、更新仓库根目录 `update.json`，并创建对应 GitHub Release，上传 ZIP 与只包含当前版本的 `changelog.md`（由 `scripts/package_module.py` 从完整 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md) 提取并生成 `dist/changelog.md`）；完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 文件按 `SMB-Server-V{版本}.zip` 命名（如 `v0.5` → `SMB-Server-V0.5.zip`）。ZIP SHA256 写入 Release 说明，不再上传独立 `.sha256` 附件（历史 `v0.4` 资产保持原样）。
 - 测试版使用 `v{目标版本}beta{序号}`（如 `v0.7beta1`、`v0.7beta2`），`versionCode` 沿用上一正式版；正式版使用 `v{目标版本}` 并将 `versionCode` 加 1。日常开发不必急于生成发布包，确认需要测试或发版时再打包。
