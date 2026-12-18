@@ -1,6 +1,7 @@
 # v1.3beta2
 
-- 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`；仅考虑全新安装，不包含旧模块迁移。
+- 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`；仅考虑全新安装，不包含旧模块自动迁移。
+- 从旧 ID `smbdwebui` 更新时，新包会作为 `android-smb-server` 安装，不会自动替换或卸载旧模块，旧数据目录 `/data/adb/smbdwebui` 也不会自动迁移。旧用户请先在旧模块 WebUI 导出配置；更新后停止或禁用旧模块，在新模块设置 SMB 密码并导入配置，确认正常后再卸载旧模块。配置备份不包含密码哈希，如需保留原密码，请手动复制旧目录的 `config.conf`、`runtime/private/smbpasswd` 和 `runtime/private/username.map`。
 - 模块目录由安装位置和 `module.prop` 动态推导；WebUI 在安装时生成当前模块目录配置。
 - Samba 的 `LIBEXECDIR` 和默认日志目录改为运行时环境变量注入，同时重新编译 Samba 二进制。
 - 通知和 WSD 使用独立命名空间，避免与原项目共用全局标识。
