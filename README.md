@@ -2,7 +2,7 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.1`
+- 当前版本：`v1.2beta1`
 - versionCode：`67`
 - Rust 管理核心：`1.0.0`
 - 作者：Neet
@@ -28,6 +28,11 @@
 ## 上游来源与署名
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
+
+## v1.2beta1 主要改动
+
+- 支持 KernelSU 原生热安装：升级时先停止旧服务，模块目录切换后自动激活并验证，无需重启。
+- 移除不受 Samba 4.25 支持的 `SMB3_10` 协议选项；旧配置和旧备份自动迁移到 `SMB3_11`。
 
 ## v1.1（2026-12-18）主要改动
 
@@ -71,6 +76,7 @@
 - 模块卡片随服务启停、网络变化与卡片刷新操作更新服务状态、首个共享的 SMB 地址与认证模式。
 - 支持生成诊断报告。
 - 支持安装后立即启用与热更新。
+- 支持 KernelSU 原生热安装；热更新后自动激活并验证服务与监听器。
 
 ## 安全设计
 
@@ -150,7 +156,7 @@
 
 | Root 管理器 | 安装／服务／CLI | 模块 WebUI | 验证状态 |
 |---|---|---|---|
-| KernelSU | 支持 | `ksu.exec` | Android 17／OnePlus PLK110 真机验证 |
+| KernelSU | 支持 | `ksu.exec` | Android 17／OnePlus PLK110 真机验证；v1.2beta1 已通过 KernelSU v3.3.2 原生热安装（无需重启） |
 | KernelSU Next | 预期兼容 | `ksu.exec` | 未真机验证 |
 | APatch | 支持 | `ap.exec` | Android 14／OnePlus 8T 验证安装、服务、CLI、原生多播锁和开机等待；WebUI 入口未实际打开验证 |
 | Magisk 26.4.2+ | 格式／脚本兼容 | 管理器本身无模块 WebUI；可用 CLI／`action.sh`，或尝试 MMRL／KsuWebUI 等第三方宿主 | 未真机验证 |
@@ -158,7 +164,7 @@
 
 本模块不依赖 Zygisk 或 metamodule。模块安装脚本使用 Magisk 兼容的 `customize.sh`／`set_perm` 接口；APatch、KernelSU Next 和 KernelSU 分支沿用这套模块格式。通知与多播锁辅助进程使用 root 权限的 `app_process`/系统 Binder，已在 KernelSU 与 APatch 上实测；APatch 管理器已识别模块 WebUI（`web=true`），但 WebUI 页面本身尚未实际打开验证。
 
-当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；Android 9 使用 Java 多播锁回退。当前真机验证覆盖 Android 14（APatch）与 Android 17（KernelSU）；其他 Android 版本、ROM 与 Root 管理器尚未逐一验证。
+当前发布包只包含 ARM64 版 Samba 服务器与 RPC 程序，其他架构会在安装时中止。Samba 编译目标为 API 28（Android 9）；Android 9 使用 Java 多播锁回退。当前真机验证覆盖 Android 14（APatch）与 Android 17（KernelSU，含原生热安装）；其他 Android 版本、ROM 与 Root 管理器尚未逐一验证。
 
 ## 安装
 
@@ -167,7 +173,7 @@
 3. 按需要设置认证模式、共享路径与共享列表。
 4. 点击“启动服务”。
 
-本模块没有 system overlay。安装程序会把新版内容同步到正式模块目录。
+本模块没有 system overlay。安装程序会把新版内容同步到正式模块目录。KernelSU 安装器支持热安装时，升级后由 `hotinstall.sh` 激活；若安装器不支持或激活失败，仍需重启。
 
 ## 模块自动更新
 
@@ -531,6 +537,7 @@ META-INF/                         安装入口
 action.sh                        模块管理器动作按钮
 control.sh                        Rust 命令行兼容入口
 customize.sh                     安装及热更新流程
+hotinstall.sh                    KernelSU 原生热安装后的激活与验证
 service.sh                       开机 boot 入口
 network_watch.sh                 Rust 监听器兼容入口
 diagnose.sh                      一键诊断
@@ -605,7 +612,7 @@ Samba 4.25.3 构建示例：
 python scripts/package_module.py
 ```
 
-输出到 `dist/SMB-Server-V1.1.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/SMB-Server-V{当前版本}.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 

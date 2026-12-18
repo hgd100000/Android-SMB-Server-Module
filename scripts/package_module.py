@@ -29,7 +29,7 @@ if '--changelog-only' in sys.argv[1:]:
     raise SystemExit(0)
 
 files = [root / name for name in (
-    'module.prop', 'action.sh', 'control.sh', 'customize.sh', 'diagnose.sh',
+    'module.prop', 'action.sh', 'control.sh', 'customize.sh', 'hotinstall.sh', 'diagnose.sh',
     'network_watch.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE',
     'THIRD_PARTY_NOTICES.md', 'NOTICE.md'
 )]

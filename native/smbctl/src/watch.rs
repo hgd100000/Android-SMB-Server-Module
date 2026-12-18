@@ -22,8 +22,8 @@ impl Drop for PidFile {
     }
 }
 
-fn watchers() -> Result<Vec<os::Process>> {
-    let exe = std::env::current_exe()?;
+fn watchers(a: &App) -> Result<Vec<os::Process>> {
+    let exe = a.bin("smbctl");
     Ok(os::processes(&[exe])?
         .into_iter()
         .filter(|process| {
@@ -36,7 +36,7 @@ fn watchers() -> Result<Vec<os::Process>> {
 
 pub fn stop(a: &App) -> Result<()> {
     let current = std::process::id() as i32;
-    let ps: Vec<_> = watchers()?
+    let ps: Vec<_> = watchers(a)?
         .into_iter()
         .filter(|process| process.pid != current)
         .collect();
@@ -85,7 +85,7 @@ fn note_waiting_network(a: &App, c: &config::Config) {
 }
 
 /// Returns false when the service is disabled and this watcher should exit.
-fn reconcile(a: &App) -> Result<bool> {
+pub fn reconcile(a: &App) -> Result<bool> {
     let _lock = a.lock()?;
     let mut c = a.load()?;
     let n = os::network()?;

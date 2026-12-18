@@ -1160,6 +1160,29 @@ impl App {
             }
             "watch" => return watch::run(self),
             "watch-stop" => return watch::stop(self),
+            "hot-quiesce" => {
+                // Called by the staged executable before KSU renames the live
+                // module directory. Stop only the fixed live module's processes
+                // and preserve the persisted ENABLED state for hot-activate.
+                let old = App {
+                    module: PathBuf::from("/data/adb/modules/smbdwebui"),
+                    data: self.data.clone(),
+                    rt: self.rt.clone(),
+                };
+                watch::stop(&old)?;
+                let _lock = old.lock()?;
+                return old.halt();
+            }
+            "hot-activate" => {
+                self.selfcheck()?;
+                {
+                    let _lock = self.lock()?;
+                    self.prepare_logs()?;
+                }
+                // Preserve ENABLED exactly, including a deliberately stopped
+                // service. hotinstall.sh starts the watcher when needed.
+                return watch::reconcile(self).map(|_| ());
+            }
             "device-name-boot" => return device_name::wait_boot_and_sync(self),
             "device-name-sync" => {
                 let _lock = self.lock()?;
