@@ -46,14 +46,6 @@
     return share ? `\\\\${host}\\${share}` : '';
   }
 
-  function maskSmbHost(smb: string): string {
-    return smb.replace(/^(smb:\/\/)[^/]+/i, '$1••••••••');
-  }
-
-  function maskWindowsHost(path: string): string {
-    return path.replace(/^\\\\([^\\]+)/, '\\\\••••••••');
-  }
-
   function maskIps(value: string): string {
     return value.replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '••••••••');
   }
@@ -192,12 +184,6 @@
                   <div class="share-status-name">{share.name || '-'}</div>
                   <div class="share-status-path-row">
                     <span class="share-status-path mono">{share.path || '-'}</span>
-                    {#if share.enabled !== '0' && share.addresses}
-                      <button
-                        class="btn btn-small btn-text"
-                        onclick={() => openCopyFor(share)}
-                      >{$messages.copyAddress}</button>
-                    {/if}
                   </div>
                 </div>
                 <div class="share-status-badges">
@@ -209,6 +195,14 @@
                   </span>
                 </div>
               </div>
+              {#if share.enabled !== '0' && share.addresses}
+                <div class="share-status-actions">
+                  <button
+                    class="btn btn-small btn-text"
+                    onclick={() => openCopyFor(share)}
+                  >{$messages.copyAddress}</button>
+                </div>
+              {/if}
             </div>
           {/each}
         </div>
@@ -253,7 +247,7 @@
           <div class="copy-option">
             <div class="copy-option-copy">
               <span class="field-label">{$messages.smbAddress}</span>
-              <div class="copy-option-value mono">{privacyVisible ? address : maskSmbHost(address)}</div>
+              <div class="copy-option-value mono">{address}</div>
             </div>
             <button
               class="btn btn-small btn-tonal"
@@ -265,7 +259,7 @@
           <div class="copy-option">
             <div class="copy-option-copy">
               <span class="field-label">{$messages.windowsPath}</span>
-              <div class="copy-option-value mono">{privacyVisible ? path : maskWindowsHost(path)}</div>
+              <div class="copy-option-value mono">{path}</div>
             </div>
             <button
               class="btn btn-small btn-tonal"
