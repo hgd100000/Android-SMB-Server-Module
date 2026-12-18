@@ -195,7 +195,7 @@ if [ -x "$ACTIVE_CONTROL" ]; then
   if [ "$WAS_RUNNING" = "1" ]; then
     ui_print "- 更新前 SMB 服务运行中，正在用新版重启"
     sh "$ACTIVE_CONTROL" start >/dev/null 2>&1 || ui_print "! 重启失败，请查看 WebUI 日志"
-  elif [ -z "$OLD_MODULE_DESC" ]; then
+  else
     sh "$ACTIVE_CONTROL" refresh_card >/dev/null 2>&1
   fi
 fi

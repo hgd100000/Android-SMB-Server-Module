@@ -577,9 +577,9 @@ impl App {
                 .join(" ")
         };
         let mode = if c["AUTH_MODE"] == "guest" {
-            "Guest / 匿名".into()
+            "匿名模式"
         } else {
-            format!("账号密码 ({})", c["SMB_USERNAME"])
+            "账号密码"
         };
         let shares = share_list
             .iter()
@@ -605,6 +605,11 @@ impl App {
             String::new()
         };
         let first_read_only = if first.read_only { "1" } else { "0" };
+        let lan_ips = n
+            .iter()
+            .map(|(_, a)| a.split('/').next().unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join(" ");
         Ok(serde_json::json!({
             "running": running,
             "processRunning": !ps.is_empty(),
@@ -646,6 +651,7 @@ impl App {
             "smb3DirectoryLeases": false,
             "netwatchVersion": concat!("smbctl ", env!("CARGO_PKG_VERSION")),
             "addresses": addresses,
+            "lanIps": lan_ips,
             "configPath": self.cfg(),
             "confPath": self.rt.join("smb.conf")
         }))
@@ -667,15 +673,14 @@ impl App {
         } else {
             "已停止"
         };
-        let active_count = s["activeShareCount"].as_u64().unwrap_or(0);
-        let share_desc = if active_count == 0 {
-            "无启用共享"
+        let lan_ips = s["lanIps"].as_str().unwrap_or("");
+        let address_desc = if lan_ips.is_empty() {
+            "无"
         } else {
-            s["sharePath"].as_str().unwrap_or("")
+            lan_ips
         };
         let desc = format!(
-            "description=状态：{state}｜分享：{share_desc}｜地址：{}｜模式：{}",
-            s["addresses"].as_str().unwrap_or(""),
+            "description=状态：{state}｜地址：{address_desc}｜模式：{}",
             s["authLabel"].as_str().unwrap_or("")
         );
         let old = fs::read_to_string(&p)?;
