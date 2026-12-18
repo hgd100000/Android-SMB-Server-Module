@@ -2,7 +2,8 @@ param(
     [string]$DeviceSerial,
     [switch]$Clean,
     [ValidateSet('standard','size')][string]$BuildProfile = 'size',
-    [ValidateSet('all','client')][string]$BuildScope = 'all'
+    [ValidateSet('all','client')][string]$BuildScope = 'all',
+    [string]$SambaVersion
 )
 
 $ErrorActionPreference = 'Stop'
@@ -108,20 +109,27 @@ if ($NdkProperties -notmatch 'Pkg.Revision\s*=\s*30\.0\.16248370') {
     throw 'The selected NDK is not the pinned r30 release (30.0.16248370).'
 }
 
-Write-Host '[3/6] Discovering the newest official Samba stable release...'
-try {
-    $Page = (Invoke-WebRequest -UseBasicParsing 'https://www.samba.org/samba/download/' -TimeoutSec 12).Content
-    $Match = [regex]::Match($Page,'Samba\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\(gzipped\)')
-    if (-not $Match.Success) { throw 'Release page did not contain a stable version.' }
-    $Version = $Match.Groups[1].Value
-} catch {
-    Write-Warning "Could not reach Samba release page; using the newest cached source: $($_.Exception.Message)"
-    $CachedVersions = @(
-        Get-ChildItem -LiteralPath $Cache -File -Filter 'samba-*.tar.gz' -ErrorAction SilentlyContinue
-        Get-ChildItem -LiteralPath (Join-Path $Repo '.build') -File -Filter 'samba-*.tar.gz' -ErrorAction SilentlyContinue
-    ) | ForEach-Object { if ($_.Name -match '^samba-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz$') { [version]$Matches[1] } }
-    if (-not $CachedVersions) { throw 'No Samba stable version found online or in cache.' }
-    $Version = ($CachedVersions | Sort-Object -Descending | Select-Object -First 1).ToString()
+if ($SambaVersion) {
+    if ($SambaVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+        throw 'SambaVersion must be a stable x.y.z version.'
+    }
+    $Version = $SambaVersion
+} else {
+    Write-Host '[3/6] Discovering the newest official Samba stable release...'
+    try {
+        $Page = (Invoke-WebRequest -UseBasicParsing 'https://www.samba.org/samba/download/' -TimeoutSec 12).Content
+        $Match = [regex]::Match($Page,'Samba\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\(gzipped\)')
+        if (-not $Match.Success) { throw 'Release page did not contain a stable version.' }
+        $Version = $Match.Groups[1].Value
+    } catch {
+        Write-Warning "Could not reach Samba release page; using the newest cached source: $($_.Exception.Message)"
+        $CachedVersions = @(
+            Get-ChildItem -LiteralPath $Cache -File -Filter 'samba-*.tar.gz' -ErrorAction SilentlyContinue
+            Get-ChildItem -LiteralPath (Join-Path $Repo '.build') -File -Filter 'samba-*.tar.gz' -ErrorAction SilentlyContinue
+        ) | ForEach-Object { if ($_.Name -match '^samba-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz$') { [version]$Matches[1] } }
+        if (-not $CachedVersions) { throw 'No Samba stable version found online or in cache.' }
+        $Version = ($CachedVersions | Sort-Object -Descending | Select-Object -First 1).ToString()
+    }
 }
 $TarGz = Join-Path $Cache "samba-$Version.tar.gz"
 $Tar = Join-Path $Cache "samba-$Version.tar"

@@ -1,4 +1,4 @@
-package com.yawasau.smbwebui;
+package com.smbserver.android;
 
 import android.os.Binder;
 import android.os.IBinder;
@@ -12,7 +12,7 @@ import java.lang.reflect.Method;
  * system privileges and holds the lock until the helper process is terminated.
  */
 public final class WsdMulticastLock {
-    private static final String TAG = "smbdwebui-wsd";
+    private static final String TAG = "android-smb-server-wsd";
     private static final String OP_PACKAGE = "android";
     /** Keep the Binder token strongly reachable for the life of the process. */
     private static IBinder token;

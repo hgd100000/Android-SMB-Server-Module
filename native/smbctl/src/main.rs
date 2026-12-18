@@ -19,7 +19,8 @@ use std::{
     time::{Duration, Instant},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const WSD_LOCK_CLASS: &str = "com.yawasau.smbwebui.WsdMulticastLock";
+const DATA_ROOT: &str = "/data/adb/android-smb-server";
+const WSD_LOCK_CLASS: &str = "com.smbserver.android.WsdMulticastLock";
 
 fn render_template(template: &str, values: &[(&str, String)]) -> Result<String> {
     let mut out = String::new();
@@ -61,9 +62,9 @@ impl App {
             .parent()
             .ok_or("无法确定模块目录")?
             .to_path_buf();
-        let data = std::env::var_os("SMBDWEBUI_DATA")
+        let data = std::env::var_os("ANDROID_SMB_DATA")
             .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/data/adb/smbdwebui"));
+            .unwrap_or_else(|| PathBuf::from(DATA_ROOT));
         let rt = data.join("runtime");
         for d in [
             "log", "tmp", "lock", "state", "cache", "private", "run", "ncalrpc",
@@ -97,6 +98,12 @@ impl App {
     }
     fn bin(&self, n: &str) -> PathBuf {
         self.module.join("bin").join(n)
+    }
+    fn live_module_directory(&self) -> PathBuf {
+        self.module
+            .strip_prefix("/data/adb/modules_update")
+            .map(|relative| Path::new("/data/adb/modules").join(relative))
+            .unwrap_or_else(|_| self.module.clone())
     }
     fn pids(&self) -> Result<Vec<os::Process>> {
         os::processes(&[self.bin("smbd")])
@@ -327,6 +334,8 @@ impl App {
             .arg("--option")
             .arg(format!("log file={}", log_path.display()))
             .arg("-D")
+            .env("ANDROID_SMB_LIBEXECDIR", self.module.join("bin"))
+            .env("ANDROID_SMB_LOGFILEBASE", self.rt.join("log"))
             .env("TMPDIR", self.rt.join("tmp"))
             .stdout(stdout)
             .stderr(stderr);
@@ -391,7 +400,7 @@ impl App {
         let mut command = Command::new("/system/bin/app_process");
         command
             .arg("/system/bin")
-            .arg("com.yawasau.smbnotify.SmbNotifyUtil")
+            .arg("com.smbserver.android.SmbNotifyUtil")
             .args(["notify", "--stdin"])
             .env("CLASSPATH", &dex)
             .stdin(Stdio::piped())
@@ -904,6 +913,8 @@ impl App {
             .arg(format!("--log-basename={}", self.rt.join("log").display()))
             .args(["-D", "-s"])
             .arg(self.rt.join("smb.conf"))
+            .env("ANDROID_SMB_LIBEXECDIR", self.module.join("bin"))
+            .env("ANDROID_SMB_LOGFILEBASE", self.rt.join("log"))
             .env("TMPDIR", self.rt.join("tmp"))
             .stdout(stdout)
             .stderr(stderr);
@@ -1170,7 +1181,7 @@ impl App {
                 // module directory. Stop only the fixed live module's processes
                 // and preserve the persisted ENABLED state for hot-activate.
                 let old = App {
-                    module: PathBuf::from("/data/adb/modules/smbdwebui"),
+                    module: self.live_module_directory(),
                     data: self.data.clone(),
                     rt: self.rt.clone(),
                 };

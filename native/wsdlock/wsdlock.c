@@ -10,7 +10,7 @@
 #include <sys/system_properties.h>
 #include <unistd.h>
 
-#define LOCK_TAG "smbdwebui-wsd"
+#define LOCK_TAG "android-smb-server-wsd"
 #define OP_PACKAGE "android"
 
 typedef AIBinder* (*get_service_fn)(const char*);
@@ -85,7 +85,7 @@ int main(void) {
     }
 
     AIBinder_Class* token_class = AIBinder_Class_define(
-        "smbdwebui.multicast.lock.token", class_on_create, class_on_destroy,
+        "android_smb_server.multicast.lock.token", class_on_create, class_on_destroy,
         unsupported_on_transact);
     AIBinder_Class* wifi_class = AIBinder_Class_define(
         "android.net.wifi.IWifiManager", class_on_create, class_on_destroy,

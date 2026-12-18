@@ -1,6 +1,6 @@
-id=smbdwebui
+id=android-smb-server
 name=SMB Server
-version=v1.3beta1
+version=v1.3beta2
 versionCode=68
 author=Neet
 minMagisk=26402

@@ -4,7 +4,7 @@ import raw from './i18n.json';
 export type Lang = 'zh-Hans' | 'zh-Hant' | 'en';
 
 const dictionaries = raw as Record<Lang, Record<string, string>>;
-const LANG_KEY = 'smbdwebui_lang';
+const LANG_KEY = 'android_smb_server_lang';
 
 export const LANGUAGES: { code: Lang; label: string }[] = [
   { code: 'zh-Hans', label: '简体中文' },

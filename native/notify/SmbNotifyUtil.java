@@ -1,4 +1,4 @@
-package com.yawasau.smbnotify;
+package com.smbserver.android;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -38,9 +38,9 @@ public final class SmbNotifyUtil {
     private static android.graphics.drawable.Icon buildSmbIcon() {
         return android.graphics.drawable.Icon.createWithBitmap(buildSmbIconBitmap(96));
     }
-    static final String CHANNEL = "SMB_SERVER_EVENTS_V2";
-    private static final String NOTIFICATION_TAG = "smbdwebui";
-    private static final int NOTIFICATION_ID = 20261011;
+    static final String CHANNEL = "ANDROID_SMB_SERVER_EVENTS_V2";
+    private static final String NOTIFICATION_TAG = "android-smb-server";
+    private static final int NOTIFICATION_ID = 20261219;
     interface Backend {
         boolean available() throws Exception;
         void send() throws Exception;

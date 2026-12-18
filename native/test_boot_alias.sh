@@ -4,7 +4,7 @@ BASE=/data/local/tmp/smb-bootfix-test
 /data/adb/ksu/bin/busybox mount --make-rprivate /
 /data/adb/ksu/bin/busybox mount -t tmpfs tmpfs /storage
 mkdir -p /data/media/0/.smb-bootfix-test
-export SMBDWEBUI_DATA=$BASE/data
+export ANDROID_SMB_DATA=$BASE/data
 OLD=$BASE/old/bin/smbctl
 NEW=$BASE/new/bin/smbctl
 trap '$NEW stop >/dev/null 2>&1; rmdir /data/media/0/.smb-bootfix-test' EXIT

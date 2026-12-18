@@ -2,8 +2,9 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.3beta1`
+- 当前版本：`v1.3beta2`
 - versionCode：`68`
+- 模块 ID：`android-smb-server`
 - Rust 管理核心：`1.0.0`
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
@@ -28,6 +29,12 @@
 ## 上游来源与署名
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
+
+## v1.3beta2 主要改动
+
+- 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`。
+- 当前分支只支持全新安装，不包含旧模块自动迁移。
+- 通知、WSD、WebUI 存储和 Samba 运行时路径已与旧模块 ID 解耦。
 
 ## v1.3beta1 主要改动
 
@@ -182,6 +189,8 @@
 
 本模块没有 system overlay。安装程序会把新版内容同步到正式模块目录。KernelSU 安装器支持热安装时，升级后由 `hotinstall.sh` 激活；若安装器不支持或激活失败，仍需重启。
 
+当前模块 ID 已改为 `android-smb-server`，数据目录固定为 `/data/adb/android-smb-server`。从旧 ID 安装不会自动迁移配置或密码；需要全新安装时请手动迁移 `config.conf`、`runtime/private/smbpasswd` 和 `runtime/private/username.map`。
+
 ## 模块自动更新
 
 本版本在 `module.prop` 中增加了 `updateJson`，指向本仓库的 [`update.json`](https://raw.githubusercontent.com/hgd100000/Android-SMB-Server-Module/main/update.json)。支持 `updateJson` 的模块管理器会读取该清单，并从 GitHub Release 下载新版本。
@@ -273,7 +282,7 @@ WebUI 使用底部四栏：
 
 主题默认跟随系统，只在浅色和深色之间切换；关闭“跟随系统”后可手动选择浅色、深色或 OLED 黑。WebUI 需要 Android System WebView 96+；如果页面无法打开，会显示更新提示，`action.sh`、CLI 与配置文件仍可使用。
 
-“更多 → 配置备份与恢复”可将当前配置以带 `format`、`version` 和 `exportedAt` 字段的 JSON 复制到剪贴板，恢复时支持粘贴或从剪贴板读取；导入前会校验格式、必填项、布尔值、协议范围、端口和共享编号。备份不包含 SMB 密码哈希，换设备恢复后需要重新设置密码。面板同时显示实际配置文件路径（默认 `/data/adb/smbdwebui/config.conf`），可复制路径后直接备份该文件。
+“更多 → 配置备份与恢复”可将当前配置以带 `format`、`version` 和 `exportedAt` 字段的 JSON 复制到剪贴板，恢复时支持粘贴或从剪贴板读取；导入前会校验格式、必填项、布尔值、协议范围、端口和共享编号。备份不包含 SMB 密码哈希，换设备恢复后需要重新设置密码。面板同时显示实际配置文件路径（默认 `/data/adb/android-smb-server/config.conf`），可复制路径后直接备份该文件。
 
 顶部右侧的状态胶囊同时是服务总开关：运行或等待中点击会停止服务，已停止时点击会启动服务。
 
@@ -384,7 +393,7 @@ smb3 directory leases = no
 
 ```sh
 su
-MODDIR=/data/adb/modules/smbdwebui
+MODDIR=/data/adb/modules/android-smb-server
 ```
 
 常用命令：
@@ -461,15 +470,15 @@ sh "$MODDIR/control.sh" save_restart \
 
 | 路径 | 用途 |
 |---|---|
-| `/data/adb/modules/smbdwebui` | 模块程序及 WebUI |
-| `/data/adb/smbdwebui/config.conf` | 非机密用户配置 |
-| `/data/adb/smbdwebui/runtime/smb.conf` | 运行时生成的 Samba 配置 |
-| `/data/adb/smbdwebui/runtime/log` | 模块与 Samba 日志 |
-| `/data/adb/smbdwebui/runtime/private` | Samba passdb 与用户映射 |
-| `/data/adb/smbdwebui/runtime/run` | PID 与运行时数据 |
-| `/data/adb/smbdwebui/runtime/tmp` | 模块专用临时目录，权限 0700 |
+| `/data/adb/modules/android-smb-server` | 模块程序及 WebUI |
+| `/data/adb/android-smb-server/config.conf` | 非机密用户配置 |
+| `/data/adb/android-smb-server/runtime/smb.conf` | 运行时生成的 Samba 配置 |
+| `/data/adb/android-smb-server/runtime/log` | 模块与 Samba 日志 |
+| `/data/adb/android-smb-server/runtime/private` | Samba passdb 与用户映射 |
+| `/data/adb/android-smb-server/runtime/run` | PID 与运行时数据 |
+| `/data/adb/android-smb-server/runtime/tmp` | 模块专用临时目录，权限 0700 |
 
-升级时会保留 `config.conf`。解除安装时会先停止服务与监听器，清除模块通知与通知频道（若开启过通知），然后删除整个 `/data/adb/smbdwebui`（包含配置、SMB 密码哈希、Samba passdb、日志与运行时状态）。重新安装会从默认配置开始；如需保留配置，请在卸载前自行备份。通知频道删除优先以 system UID 执行；如果当前 Root 管理器不支持该降权调用，会退化为仅取消当前通知，频道可能仍需在系统通知设置中手动清理。
+升级时会保留 `config.conf`。解除安装时会先停止服务与监听器，清除模块通知与通知频道（若开启过通知），然后删除整个 `/data/adb/android-smb-server`（包含配置、SMB 密码哈希、Samba passdb、日志与运行时状态）。重新安装会从默认配置开始；如需保留配置，请在卸载前自行备份。通知频道删除优先以 system UID 执行；如果当前 Root 管理器不支持该降权调用，会退化为仅取消当前通知，频道可能仍需在系统通知设置中手动清理。
 
 ## 日志与诊断
 
@@ -483,7 +492,7 @@ WebUI 的“更多 → 维护”中，点击“模块日志”“运行状态”
 
 ```sh
 su
-/data/adb/modules/smbdwebui/diagnose.sh
+/data/adb/modules/android-smb-server/diagnose.sh
 ```
 
 诊断内容包括：
@@ -563,6 +572,7 @@ bin/wsdd2                        WSD/LLMNR 发现守护进程
 bin/smbwsdlock                   原生 Wi‑Fi 多播锁辅助进程（Android 10+）
 bin/smbwsdlock.dex               Wi‑Fi 多播锁 Java 回退 Dex（Android 9）
 webroot/                         WebUI
+webroot/runtime-config.js        安装时写入当前模块目录和数据目录
 webui/                           WebUI 源码（Svelte 5 + Vite + TypeScript）
 docs/                            验证记录与界面截图
 ```
@@ -610,7 +620,7 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 Samba 4.25.3 构建示例：
 
 ```powershell
-./build/build.ps1 -DeviceSerial <ARM64 设备序列号>
+./build/build.ps1 -SambaVersion 4.25.3 -DeviceSerial <ARM64 设备序列号>
 ```
 
 重新打包：

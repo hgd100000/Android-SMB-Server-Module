@@ -183,7 +183,7 @@ if rpc_new not in rpc_text:
 dynconfig = Path(sys.argv[1]) / 'dynconfig/dynconfig.c'
 dyntext = dynconfig.read_text(encoding='utf-8')
 dyn_anchor = 'DEFINE_DYN_CONFIG_PARAM(SAMBA_LIBEXECDIR)'
-dyn_patch = '#if defined(__ANDROID__)\n#undef SAMBA_LIBEXECDIR\n#define SAMBA_LIBEXECDIR "/data/adb/modules/smbdwebui/bin"\n#endif\n' + dyn_anchor
+dyn_patch = '#if defined(__ANDROID__)\n#undef SAMBA_LIBEXECDIR\n#define SAMBA_LIBEXECDIR "/data/adb/modules/android-smb-server/bin"\n#endif\n' + dyn_anchor
 if dyn_patch not in dyntext:
     if dyn_anchor not in dyntext:
         raise SystemExit('Missing Samba libexec path anchor')
@@ -192,11 +192,51 @@ if dyn_patch not in dyntext:
 # Also use an Android default before command-line/config log overrides load.
 dyntext = dynconfig.read_text(encoding='utf-8')
 log_anchor = 'DEFINE_DYN_CONFIG_PARAM(LOGFILEBASE)'
-log_patch = '#if defined(__ANDROID__)\n#undef LOGFILEBASE\n#define LOGFILEBASE "/data/adb/smbdwebui/runtime/log"\n#endif\n' + log_anchor
+log_patch = '#if defined(__ANDROID__)\n#undef LOGFILEBASE\n#define LOGFILEBASE "/data/adb/android-smb-server/runtime/log"\n#endif\n' + log_anchor
 if log_patch not in dyntext:
     if log_anchor not in dyntext:
         raise SystemExit('Missing Samba default log path anchor')
     dynconfig.write_text(dyntext.replace(log_anchor, log_patch, 1), encoding='utf-8')
+
+# Runtime overrides let the module directory and fixed data root move independently.
+dyntext = dynconfig.read_text(encoding='utf-8')
+env_anchor = 'DEFINE_DYN_CONFIG_PARAM(SCRIPTSBINDIR)'
+env_init = '''
+
+#if defined(__ANDROID__)
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+static char *android_smb_env_copy(const char *name)
+{
+    const char *value = getenv(name);
+    if (value == NULL || value[0] == '\\0') {
+        return NULL;
+    }
+    size_t len = strlen(value) + 1;
+    char *copy = malloc(len);
+    if (copy != NULL) {
+        memcpy(copy, value, len);
+    }
+    return copy;
+}
+static void __attribute__((constructor)) android_smb_paths_init(void)
+{
+    char *libexec = android_smb_env_copy("ANDROID_SMB_LIBEXECDIR");
+    if (libexec != NULL) {
+        dyn_SAMBA_LIBEXECDIR = libexec;
+    }
+    char *logbase = android_smb_env_copy("ANDROID_SMB_LOGFILEBASE");
+    if (logbase != NULL) {
+        dyn_LOGFILEBASE = logbase;
+    }
+}
+#endif
+'''
+if 'ANDROID_SMB_LIBEXECDIR' not in dyntext:
+    if env_anchor not in dyntext:
+        raise SystemExit('Missing Samba dynconfig end anchor')
+    dynconfig.write_text(dyntext.replace(env_anchor, env_anchor + env_init, 1), encoding='utf-8')
 
 # Fully static Android programs: include Bionic, libdl and zlib as archives.
 # The host generators and configure probes retain their own linking mode.

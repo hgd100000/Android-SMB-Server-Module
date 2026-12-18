@@ -10,8 +10,8 @@
     <script>
       (function () {
         try {
-          var follow = localStorage.getItem('smbdwebui_theme_follow');
-          var theme = localStorage.getItem('smbdwebui_theme');
+          var follow = localStorage.getItem('android_smb_server_theme_follow');
+          var theme = localStorage.getItem('android_smb_server_theme');
           var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var resolved;
           if (follow === '1') {
@@ -32,6 +32,7 @@
         }
       })();
     </script>
+    <script src="./runtime-config.js"></script>
   </head>
   <body>
     <div id="app"></div>

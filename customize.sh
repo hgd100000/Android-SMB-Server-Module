@@ -1,9 +1,9 @@
 # shellcheck disable=SC2034
 SKIPUNZIP=1
 
-MODID=smbdwebui
-LIVE_MODPATH="/data/adb/modules/$MODID"
-DATA_DIR="/data/adb/smbdwebui"
+MODID=
+LIVE_MODPATH=
+DATA_DIR="/data/adb/android-smb-server"
 CFG="$DATA_DIR/config.conf"
 INSTALL_LOG="$DATA_DIR/runtime/log/module.log"
 echo "$PATH"
@@ -12,10 +12,6 @@ mkdir -p "$DATA_DIR/runtime/log" 2>/dev/null
 log_install() {
   printf '%s pid=%s component=install level=%s stage=%s %s\n'     "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$$" "$1" "$2" "$3"     >> "$INSTALL_LOG" 2>/dev/null
 }
-OLD_MODULE_DESC=
-if [ -f "$LIVE_MODPATH/module.prop" ]; then
-  OLD_MODULE_DESC="$(grep '^description=' "$LIVE_MODPATH/module.prop" 2>/dev/null | head -n 1)"
-fi
 replace_module_description() {
   DESC_FILE="$1"
   DESC_LINE="$2"
@@ -38,6 +34,19 @@ unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'network_watch.sh' 'diagnose.sh
 mkdir -p "$MODPATH/bin" "$MODPATH/webroot"
 unzip -o "$ZIPFILE" 'bin/*' 'webroot/*' -d "$MODPATH" >&2
 touch "$MODPATH/skip_mount"
+
+MODID="$(sed -n 's/^id=//p' "$MODPATH/module.prop" 2>/dev/null | tail -n 1)"
+[ -n "$MODID" ] || abort "! module.prop 缺少 id"
+LIVE_MODPATH="/data/adb/modules/$MODID"
+OLD_MODULE_DESC=
+if [ -f "$LIVE_MODPATH/module.prop" ]; then
+  OLD_MODULE_DESC="$(grep '^description=' "$LIVE_MODPATH/module.prop" 2>/dev/null | head -n 1)"
+fi
+
+cat > "$MODPATH/webroot/runtime-config.js" <<EOF
+window.__ANDROID_SMB_MODULE_DIR__ = "/data/adb/modules/$MODID";
+window.__ANDROID_SMB_DATA_DIR__ = "$DATA_DIR";
+EOF
 
 if [ -n "$OLD_MODULE_DESC" ] && [ -f "$MODPATH/module.prop" ]; then
   replace_module_description "$MODPATH/module.prop" "$OLD_MODULE_DESC"

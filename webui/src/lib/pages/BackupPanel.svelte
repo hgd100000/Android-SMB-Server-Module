@@ -9,7 +9,7 @@
   import { refreshStatus, status } from '../stores/status';
   import type { Config } from '../types';
 
-  const fallbackConfigPath = '/data/adb/smbdwebui/config.conf';
+  const fallbackConfigPath = `${window.__ANDROID_SMB_DATA_DIR__ ?? '/data/adb/android-smb-server'}/config.conf`;
 
   let busy = false;
   let importOpen = false;

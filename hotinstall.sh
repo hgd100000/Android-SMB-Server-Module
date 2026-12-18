@@ -1,8 +1,10 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
-[ "$MODDIR" = /data/adb/modules/smbdwebui ] || exit 2
-RUNTIME=/data/adb/smbdwebui/runtime
-CFG=/data/adb/smbdwebui/config.conf
+MODID="$(sed -n 's/^id=//p' "$MODDIR/module.prop" 2>/dev/null | tail -n 1)"
+[ -n "$MODID" ] || exit 2
+[ "$MODDIR" = "/data/adb/modules/$MODID" ] || exit 2
+RUNTIME=/data/adb/android-smb-server/runtime
+CFG=/data/adb/android-smb-server/config.conf
 
 # KSU may report a successful directory swap even if this callback fails.
 # Keep its reboot indicator until the new service state has been verified.

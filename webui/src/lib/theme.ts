@@ -2,8 +2,8 @@ import { derived, get, writable } from 'svelte/store';
 
 export type ThemeMode = 'light' | 'dark' | 'oled';
 
-const FOLLOW_KEY = 'smbdwebui_theme_follow';
-const THEME_KEY = 'smbdwebui_theme';
+const FOLLOW_KEY = 'android_smb_server_theme_follow';
+const THEME_KEY = 'android_smb_server_theme';
 const media = window.matchMedia('(prefers-color-scheme: dark)');
 
 function stored(key: string): string | null {

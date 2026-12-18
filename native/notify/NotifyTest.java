@@ -1,4 +1,4 @@
-package com.yawasau.smbnotify;
+package com.smbserver.android;
 import android.os.DeadObjectException;
 public final class NotifyTest {
  public static void main(String[] args) throws Exception {

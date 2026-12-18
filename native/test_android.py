@@ -9,7 +9,7 @@ parser.add_argument('--serial', required=True)
 parser.add_argument('--output', required=True)
 args=parser.parse_args()
 base='/data/local/tmp/smb-rust-test'
-ctl=f'SMBDWEBUI_DATA={base}/data {base}/module/bin/smbctl'
+ctl=f'ANDROID_SMB_DATA={base}/data {base}/module/bin/smbctl'
 results={}
 def shell(cmd, ok=True):
     p=subprocess.run(['adb','-s',args.serial,'shell','su -c '+shlex.quote(cmd)],capture_output=True,text=True,encoding='utf-8',timeout=45)

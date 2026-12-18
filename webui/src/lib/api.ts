@@ -26,13 +26,15 @@ declare global {
   interface Window {
     ksu?: Bridge;
     ap?: Bridge;
+    __ANDROID_SMB_MODULE_DIR__?: string;
+    __ANDROID_SMB_DATA_DIR__?: string;
     ksu_download?: {
       openExternal?: (url: string) => void;
     };
   }
 }
 
-const MODULE_DIR = '/data/adb/modules/smbdwebui';
+const MODULE_DIR = window.__ANDROID_SMB_MODULE_DIR__ ?? '/data/adb/modules/android-smb-server';
 const CONTROL_SCRIPT = `${MODULE_DIR}/control.sh`;
 let callbackSequence = 0;
 

@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Test driver only. Run under `su -c 'unshare -n sh ...'` on the spare device.
 set -eu
-export SMBDWEBUI_DATA=/data/local/tmp/smb-rust-test/data
+export ANDROID_SMB_DATA=/data/local/tmp/smb-rust-test/data
 CTL=/data/local/tmp/smb-rust-test/module/bin/smbctl
 cleanup() { "$CTL" watch-stop; "$CTL" stop; }
 trap cleanup EXIT
@@ -34,19 +34,19 @@ ip link set ethsmbrust up
 "$CTL" start
 wait_state '"running":true'
 attempts=0
-while [ ! -s "$SMBDWEBUI_DATA/runtime/watch.pid" ]; do
+while [ ! -s "$ANDROID_SMB_DATA/runtime/watch.pid" ]; do
   attempts=$((attempts + 1))
   [ "$attempts" -lt 100 ] || { echo 'FAIL watcher pid missing' >&2; exit 1; }
   sleep .2
 done
 echo 'PASS trusted LAN starts service with native watcher'
-before=$(cat "$SMBDWEBUI_DATA/runtime/run/smbd.pid")
+before=$(cat "$ANDROID_SMB_DATA/runtime/run/smbd.pid")
 ip addr replace 10.223.1.1/24 dev ethsmbrust
 sleep 1
-after=$(cat "$SMBDWEBUI_DATA/runtime/run/smbd.pid")
+after=$(cat "$ANDROID_SMB_DATA/runtime/run/smbd.pid")
 [ "$before" = "$after" ]
 echo 'PASS duplicate address event keeps existing service'
-wpid=$(cat "$SMBDWEBUI_DATA/runtime/watch.pid")
+wpid=$(cat "$ANDROID_SMB_DATA/runtime/watch.pid")
 ip addr del 10.223.1.1/24 dev ethsmbrust
 wait_state '"running":false'
 wait_state '"processRunning":false'
@@ -57,12 +57,12 @@ if "$CTL" start >/dev/null 2>&1; then
   exit 1
 fi
 wait_state '"running":false'
-[ ! -e "$SMBDWEBUI_DATA/runtime/watch.pid" ]
+[ ! -e "$ANDROID_SMB_DATA/runtime/watch.pid" ]
 echo 'PASS no trusted LAN: start refused and no watcher'
 ip addr add 10.223.1.2/24 dev ethsmbrust
 sleep 4
 wait_state '"running":false'
-[ ! -e "$SMBDWEBUI_DATA/runtime/watch.pid" ]
+[ ! -e "$ANDROID_SMB_DATA/runtime/watch.pid" ]
 echo 'PASS LAN reconnect does not auto-start'
 "$CTL" start
 wait_state '"running":true'

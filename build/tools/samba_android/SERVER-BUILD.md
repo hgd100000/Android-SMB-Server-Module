@@ -34,7 +34,7 @@ signature, builds static ARM64 executables with `-Os` / ThinLTO and publishes `d
 
 The build only produces ELF binaries and build metadata. This kit contains no flashable module, module template, or module packaging scripts.
 
-The server RPC helper directory is compiled as `/data/adb/modules/smbdwebui/bin` and its default log directory is `/data/adb/smbdwebui/runtime/log`. Your module must provide these paths or appropriate supported overrides. Replacing binaries alone does not update module shell scripts.
+The server RPC helper directory is compiled as `/data/adb/modules/android-smb-server/bin` and its default log directory is `/data/adb/android-smb-server/runtime/log`. The module can override both at runtime with `ANDROID_SMB_LIBEXECDIR` and `ANDROID_SMB_LOGFILEBASE`. Replacing binaries alone does not update module shell scripts.
 
 The first run prepares MSYS2/NDK and source dependencies. Build cache defaults to
 `%USERPROFILE%/SambaAndroidBuild` and can be relocated with `DSH_SAMBA_BUILD_CACHE`; the `work-r30-api28-ident-v1`, `deps/src-r30-api28`
