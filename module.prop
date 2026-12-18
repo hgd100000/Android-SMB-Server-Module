@@ -1,6 +1,6 @@
 id=smbdwebui
 name=SMB Server
-version=v1.2beta2
+version=v1.2beta3
 versionCode=67
 author=Neet
 minMagisk=26402

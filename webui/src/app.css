@@ -462,7 +462,7 @@ a:focus-visible,
 
 .row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   padding: 10px 0;
@@ -491,7 +491,6 @@ a:focus-visible,
 
 .row-value {
   display: block;
-  margin-top: 2px;
   color: var(--on-surface-2);
   font-size: 13px;
   text-align: right;
@@ -1238,37 +1237,6 @@ a:focus-visible,
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-}
-
-.primary-address-block {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--outline-soft);
-}
-
-.primary-address-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.primary-address-head .field-label {
-  margin: 0;
-  white-space: nowrap;
-}
-
-.primary-address-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-}
-
-.primary-address-value {
-  margin-top: 6px;
-  color: var(--on-surface-2);
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 
 .copy-options {

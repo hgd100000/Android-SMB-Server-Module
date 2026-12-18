@@ -9,20 +9,13 @@
   import { activeTab } from '../stores/ui';
   import type { ShareStatus, Status } from '../types';
 
-  let usernameVisible = false;
-  let ipVisible = false;
+  let privacyVisible = false;
   let copyTarget: { name: string; smb: string[]; windows: string[] } | null = null;
 
   $: current = $status;
   $: busy = $action !== null;
   $: active = !!current && (current.running || current.waitingNetwork || current.waitingStorage);
   $: shareList = shareListFrom(current);
-  $: primaryShare = shareList.find(share => share.enabled !== '0' && share.addresses);
-  $: primarySmb = primaryAddress(current);
-  $: primaryWindows = toWindowsPath(primarySmb);
-  $: primarySmbDisplay = primarySmb
-    ? (ipVisible ? primarySmb : maskSmbHost(primarySmb))
-    : '-';
   $: activeShareCount = current?.activeShareCount
     ?? shareList.filter(share => share.enabled !== '0').length;
   $: shareCount = current?.shareCount ?? shareList.length;
@@ -45,10 +38,6 @@
     }];
   }
 
-  function primaryAddress(value: Status | null): string {
-    return value?.addresses?.split(/\s+/).find(Boolean) ?? '';
-  }
-
   function toWindowsPath(smb: string): string {
     const match = smb.trim().match(/^smb:\/\/([^/]+)\/(.*)$/i);
     if (!match) return '';
@@ -59,6 +48,10 @@
 
   function maskSmbHost(smb: string): string {
     return smb.replace(/^(smb:\/\/)[^/]+/i, '$1••••••••');
+  }
+
+  function maskWindowsHost(path: string): string {
+    return path.replace(/^\\\\([^\\]+)/, '\\\\••••••••');
   }
 
   function maskIps(value: string): string {
@@ -81,18 +74,6 @@
     };
   }
 
-  function openPrimaryCopy() {
-    if (primaryShare) {
-      openCopyFor(primaryShare);
-      return;
-    }
-    if (!primarySmb) return;
-    copyTarget = {
-      name: $messages.primaryShareAddress,
-      smb: [primarySmb],
-      windows: primaryWindows ? [primaryWindows] : [],
-    };
-  }
 </script>
 
 {#if $statusLoading && !$status}
@@ -188,26 +169,14 @@
 
     <div class="page-grid">
       <section class="card full-span">
-        <h3 class="section-heading">{$messages.statusTitle}</h3>
-        <div class="primary-address-block">
-          <div class="primary-address-head">
-            <span class="field-label">{$messages.primaryShareAddress}</span>
-            <div class="primary-address-actions">
-              {#if primarySmb}
-                <VisibilityToggle
-                  visible={ipVisible}
-                  showLabel={$messages.showIp}
-                  hideLabel={$messages.hideIp}
-                  onchange={(value) => { ipVisible = value; }}
-                />
-                <button
-                  class="btn btn-small btn-text"
-                  onclick={openPrimaryCopy}
-                >{$messages.copyAddress}</button>
-              {/if}
-            </div>
-          </div>
-          <div class="primary-address-value mono">{primarySmbDisplay}</div>
+        <div class="section-heading-row">
+          <h3 class="section-heading">{$messages.statusTitle}</h3>
+          <VisibilityToggle
+            visible={privacyVisible}
+            showLabel={$messages.showPrivacy}
+            hideLabel={$messages.hidePrivacy}
+            onchange={(value) => { privacyVisible = value; }}
+          />
         </div>
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.shareLabel}</span></div>
@@ -227,7 +196,7 @@
                       <button
                         class="btn btn-small btn-text"
                         onclick={() => openCopyFor(share)}
-                      >{$messages.copy}</button>
+                      >{$messages.copyAddress}</button>
                     {/if}
                   </div>
                 </div>
@@ -250,13 +219,7 @@
             {#if $status.authMode === 'user' && $status.smbUsername}
               <span class="username-pill">
                 <span class="muted-inline">{$messages.usernameShort}</span>
-                <span class="mono">{$status.smbUsername ? (usernameVisible ? $status.smbUsername : '••••••••') : ''}</span>
-                <VisibilityToggle
-                  visible={usernameVisible}
-                  showLabel={$messages.showUsername}
-                  hideLabel={$messages.hideUsername}
-                  onchange={(value) => { usernameVisible = value; }}
-                />
+                <span class="mono">{$status.smbUsername ? (privacyVisible ? $status.smbUsername : '••••••••') : ''}</span>
               </span>
             {/if}
           </span>
@@ -268,15 +231,7 @@
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
           <span class="row-value inline-value">
-            <span class="mono">{$status.interfaces ? (ipVisible ? $status.interfaces : maskIps($status.interfaces)) : '-'}</span>
-            {#if $status.interfaces}
-              <VisibilityToggle
-                visible={ipVisible}
-                showLabel={$messages.showIp}
-                hideLabel={$messages.hideIp}
-                onchange={(value) => { ipVisible = value; }}
-              />
-            {/if}
+            <span class="mono">{$status.interfaces ? (privacyVisible ? $status.interfaces : maskIps($status.interfaces)) : '-'}</span>
           </span>
         </div>
       </section>
@@ -298,7 +253,7 @@
           <div class="copy-option">
             <div class="copy-option-copy">
               <span class="field-label">{$messages.smbAddress}</span>
-              <div class="copy-option-value mono">{address}</div>
+              <div class="copy-option-value mono">{privacyVisible ? address : maskSmbHost(address)}</div>
             </div>
             <button
               class="btn btn-small btn-tonal"
@@ -310,7 +265,7 @@
           <div class="copy-option">
             <div class="copy-option-copy">
               <span class="field-label">{$messages.windowsPath}</span>
-              <div class="copy-option-value mono">{path}</div>
+              <div class="copy-option-value mono">{privacyVisible ? path : maskWindowsHost(path)}</div>
             </div>
             <button
               class="btn btn-small btn-tonal"
