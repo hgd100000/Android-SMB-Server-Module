@@ -2,8 +2,8 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.0`
-- versionCode：`66`
+- 当前版本：`v1.1`
+- versionCode：`67`
 - Rust 管理核心：`1.0.0`
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
@@ -25,15 +25,13 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品；本 fork 的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
-## v1.0（2026-12-17）主要改动
+## v1.1（2026-12-18）主要改动
 
-- 新增独立的 `AUTO_RECONNECT` 开关，默认关闭；与 `AUTO_START` 分离。
-- 服务运行中断网时停止 SMB 相关进程、保留低功耗 watcher；可信网络恢复后自动重启 SMB。
-- 支持无网络手动启动等待；手动停止始终结束 watcher；运行中关闭 `AUTO_RECONNECT` 不会重启当前 SMB，等待网络时关闭会立即结束等待，等待存储或密码时保持等待。
-- 当前开机由 `AUTO_START=1` 拉起 watcher 后，运行中修改 `AUTO_START` 只影响下次开机。
-- 低功耗等待期间停止媒体扫描、FUSE 与存储属性监听；通知新增“已暂停，等待可信网络”。
-- 修复运行中切换 `AUTO_START`/`AUTO_RECONNECT` 导致 watcher 重启 SMB，以及等待密码时设置密码中断 watcher 的问题。
-- 8T 实测断网暂停/恢复、无网络手动启动、手动停止、关闭开关、密码等待和模拟开机流程；Rust 单元测试 28 项通过，系统通知由维护者手动验证。
+- 重写并优化 WebUI：四栏布局、首页精简、主题与语言移至更多、接口说明与帮助。
+- 首页支持主共享地址和每个已启用共享的地址复制（SMB／Windows），IP 与用户名默认隐藏。
+- 新增监听范围选择、配置备份与恢复（剪贴板 JSON 及校验）、实际配置文件路径提示。
+- 自动保存提示精简、成功提示自动消失；新增缺少密码提示，诊断信息补充 WSD／NetBIOS 状态和复制。
+- 修复 WebView 异步调用导致的状态读取失败，以及状态点、标签和开关对齐问题。
 
 完整历史及更早版本记录见 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md)。
 
@@ -64,7 +62,8 @@
 - 启动时确认服务进程实际持有监听 socket。
 - Windows 目录变更即时通知。
 - 系统状态通知默认关闭；开启后仅有一条运行／停止状态通知，可随时划掉。
-- 支持简体中文、繁体中文与英文 WebUI，默认简体中文。
+- 支持简体中文、繁体中文与英文 WebUI；默认检测系统语言。
+- WebUI 使用 Svelte 5 + Vite + 自研轻量 MD3 样式，底部四栏：状态／设置／高级／更多；需要 Android System WebView 96+。
 - 模块卡片随服务启停、网络变化与卡片刷新操作更新服务状态、首个共享的 SMB 地址与认证模式。
 - 支持生成诊断报告。
 - 支持安装后立即启用与热更新。
@@ -93,6 +92,8 @@
 - Wi-Fi Aware／P2P
 
 所有启动路径都会检查可信局域网：开机自启、手动启动、重启与配置变更后的重启。没有可信局域网时不会启动 `smbd`。
+
+监听范围选择“所有网络接口”时，`smbd` 会绑定全部接口，LAN Guard 的接口列表不再限制监听范围，VPN、移动数据、TUN 等接口也会接受连接。该选择在手动启动和开机自动启动时保持一致。
 
 `AUTO_START=1` 时，开机流程会在 `sys.boot_completed` 后检查可信局域网和共享存储：条件不满足时保持等待，网络出现且共享存储解锁后自动启动。等待由 watcher 的事件循环完成，不使用周期轮询。服务运行期间可信局域网断开时，监听器在 3 秒后复核；`AUTO_RECONNECT=1` 时暂停 SMB 相关进程并保留低功耗 watcher，网络恢复后自动重启；`AUTO_RECONNECT=0` 时停止服务并退出，之后必须手动启动或等下一次开机。手动停止始终结束 watcher。
 
@@ -139,6 +140,7 @@
 - `arm64-v8a` 设备
 - 模块格式要求 Magisk `26.4.2`（`minMagisk=26402`）或兼容的模块管理器
 - WebUI 使用 `ksu.exec` 或 `ap.exec` 执行 Root 命令
+- WebUI 需要 Android System WebView 96+；旧 Android 设备只要系统 WebView 已更新到 96+，并且模块管理器使用系统 WebView，也可使用新页面
 - 没有兼容 WebUI bridge 时，SMB 服务及命令行控制仍可使用
 - Android 10～17 使用原生 Binder 多播锁；Android 9 使用 Java 回退
 
@@ -207,7 +209,7 @@ SHARE_1_ENABLED=1
 
 1. 将默认共享路径改成实际需要访问的目录，或在 WebUI 中手动添加其他共享。
 2. Windows 或多用户局域网环境优先改用账号密码模式。
-3. 保持“只绑定指定接口”开启。
+3. 保持“监听范围”为“仅可信局域网”。
 4. 最低协议保持 `SMB2_02` 或更高。
 5. 确认 WebUI 显示的 SMB 地址后再从客户端连接。
 
@@ -244,6 +246,19 @@ smb://192.168.1.100/InternalStorage/
 已实测 MT 2.26.9 由另一台 Android 手机匿名连接，成功列出共享、浏览目录并打开测试文本文件。该验证不涵盖 MT 的账号密码模式、写入、大文件传输或其他 MT 版本。遇到问题时请提供 MT 版本、完整错误画面、登录模式与模块诊断资料。
 
 ## WebUI 设置
+
+WebUI 使用底部四栏：
+
+- **状态**：服务状态、启动／停止／重启、主共享地址、共享列表与已启用数量、认证（用户名默认隐藏，可点击眼睛显示）、监听范围与接口列表；主共享地址和接口列表中的 IP 默认隐藏，可点击眼睛显示，主共享地址和每个已启用共享均提供 SMB 与 Windows 两种地址的复制选项；账号密码模式缺少密码时显示设置提示；
+- **设置**：认证、共享列表、开机自动启动、网络恢复自动重连、系统通知；
+- **高级**：最低／最高协议、端口、网络发现与设备名称（WSD 设备名称、Workgroup、WSD／NetBIOS、设备名称同步）、接口绑定；
+- **更多**：关于、外观与语言、配置备份与恢复、维护（模块日志、运行状态、`smb.conf` 只读弹窗，以及诊断信息）。
+
+主题默认跟随系统，只在浅色和深色之间切换；关闭“跟随系统”后可手动选择浅色、深色或 OLED 黑。WebUI 需要 Android System WebView 96+；如果页面无法打开，会显示更新提示，`action.sh`、CLI 与配置文件仍可使用。
+
+“更多 → 配置备份与恢复”可将当前配置以带 `format`、`version` 和 `exportedAt` 字段的 JSON 复制到剪贴板，恢复时支持粘贴或从剪贴板读取；导入前会校验格式、必填项、布尔值、协议范围、端口和共享编号。备份不包含 SMB 密码哈希，换设备恢复后需要重新设置密码。面板同时显示实际配置文件路径（默认 `/data/adb/smbdwebui/config.conf`），可复制路径后直接备份该文件。
+
+顶部右侧的状态胶囊同时是服务总开关：运行或等待中点击会停止服务，已停止时点击会启动服务。
 
 ### 共享设置
 
@@ -286,9 +301,9 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 |---|---|
 | 最低／最高 SMB 协议 | 支持 SMB2_02 至 SMB3_11 |
 | Port | 默认 TCP 445 |
-| 自动加入当前 IPv4 | 从可信 LAN 接口读取 IPv4／CIDR |
-| 只绑定指定接口 | 将 `smbd` 限制在生成的 interfaces 列表 |
-| 额外 interfaces／CIDR | 指定当前可信 LAN 的接口名称或手机地址；使用内核回报的实际 CIDR，忽略不存在的地址 |
+| 自动加入可信局域网 IPv4 | 从可信 LAN 接口读取当前 IPv4／CIDR 并加入接口列表 |
+| 监听范围 | 仅可信局域网：将 `smbd` 限制在生成的 interfaces 列表；所有网络接口：监听全部接口（含 VPN、移动数据、TUN） |
+| 额外接口 / 当前 IP | 指定当前可信 LAN 的接口名称或手机当前 IPv4；使用内核回报的实际 CIDR，忽略不存在的地址 |
 | WSD 设备名称 | 用于 WSD 发现和设备名称；旧配置键为 `NETBIOS_NAME` |
 | Workgroup | SMB Workgroup 名称 |
 | Windows 网络发现（WSD） | 启用 wsdd2，使 Windows 10/11 能在“网络”中发现设备 |
@@ -297,13 +312,21 @@ WebUI 的“共享设置”使用共享列表管理，可以：
 
 不接受 `0.0.0.0/0` 作为额外绑定；填入手机地址但掩码不匹配时，会使用当前实际掩码。没有可绑定的可信局域网时，不会只靠短暂出现的 PID 回报启动成功。
 
-`interfaces` 列表始终包含 `127.0.0.1/8`（loopback），用于保留本机 SMB 访问。当前实现中，`BIND_INTERFACES=1` 或本次开机启动时的 `AUTO_START=1` 时会生成 `bind interfaces only = yes`；两者都为 `0` 时 Samba 改为监听全部接口，此时 loopback 仍会被监听。运行中修改 `AUTO_START` 只影响下次开机。
+`interfaces` 列表始终包含 `127.0.0.1/8`（loopback），用于保留本机 SMB 访问。监听范围由 `BIND_INTERFACES` 唯一决定：`1` 生成 `bind interfaces only = yes`，`0` 生成 `bind interfaces only = no` 并监听全部接口；开机自动启动不会再覆盖这个选择。运行中修改 `AUTO_START` 只影响下次开机。
+
+选择“所有网络接口”后，LAN Guard 仍然只把可信局域网接口放进 `interfaces` 列表，但 `bind interfaces only = no` 会让 `smbd` 绑定所有网络接口，因此 **VPN、TUN、WireGuard、移动数据等非 LAN 接口不会被跳过**。如果只想在可信局域网提供服务，应保持“仅可信局域网”。
+
+接口列表由回环地址、自动加入项和额外项组成；监听范围只决定 `smbd` 是否只绑定这个列表，额外项本身不会单独控制绑定。额外项中的每个空格分隔词都是独立匹配项，不是“接口 + 网段”配对：例如 `wlan0 eth0` 或 `192.168.1.5/24 10.0.0.2/24`。请填写当前接口的 IPv4，不要填写 `192.168.1.0/24` 这类网段地址；CIDR 前缀只用于匹配当前接口，不会新增网络路由或客户端网段。多个项目前必须用**空格**分隔；后端配置校验会拒绝换行、制表符、逗号等字符，因此界面保持单行输入。
+
+接口绑定卡片右上角的 `?` 会打开完整的填写说明；卡片外部只保留自动加入、额外接口和监听范围的基本说明。
+
+关闭“自动加入可信局域网 IPv4”、留空“额外接口 / 当前 IP”并同时选择“仅可信局域网”时，将没有可绑定的局域网接口，SMB 会启动失败；高级设置页会对此组合显示警告。
 
 WebUI 设置会实时保存。服务运行中修改共享、共享名称或路径时，会触发重启；其他需要重启的设置也会自动应用。通知总开关只影响通知，不会触发 SMB 重启。
 
 ## Windows 网络发现（WSD）
 
-内置 `wsdd2`；WebUI 的“协议与接口”中 `WSD_ENABLED` 默认开启，Windows 10/11 可在“网络”中发现本机。
+内置 `wsdd2`；WebUI 的“高级 → 网络发现与设备名称”中 `WSD_ENABLED` 默认开启，Windows 10/11 可在“网络”中发现本机。
 
 - 使用 `NETBIOS_NAME` 作为设备名、`WORKGROUP` 作为组名；WSD 使用 UDP/TCP 3702，并同时提供 LLMNR（UDP/TCP 5355）。
 - 仅绑定当前首个可信局域网接口；Windows 端需开启网络发现并使用专用网络。
@@ -311,7 +334,7 @@ WebUI 设置会实时保存。服务运行中修改共享、共享名称或路�
 
 ## NetBIOS 名称服务（nmbd）
 
-WebUI 的“协议与接口”中提供“启用 NetBIOS 名称服务（nmbd）”开关，配置项为 `NETBIOS_ENABLED`，默认关闭。启用后，模块启动 `nmbd` 并使用当前 `NETBIOS_NAME` 提供 NetBIOS 名称解析；该名称最多 15 个 ASCII 字母、数字或连字符，不能以连字符开头或结尾。
+WebUI 的“高级 → 网络发现与设备名称”中提供“启用 NetBIOS 名称服务（nmbd）”开关，配置项为 `NETBIOS_ENABLED`，默认关闭。启用后，模块启动 `nmbd` 并使用当前 `NETBIOS_NAME` 提供 NetBIOS 名称解析；该名称最多 15 个 ASCII 字母、数字或连字符，不能以连字符开头或结尾。
 
 - 仅启用时生成 `disable netbios = no`，并随 SMB 服务启停 `nmbd`；关闭后恢复为 `disable netbios = yes`。
 - 保持当前 SMB 最低协议和端口配置，不启用 SMB1。
@@ -319,7 +342,7 @@ WebUI 的“协议与接口”中提供“启用 NetBIOS 名称服务（nmbd）�
 
 ## 同步系统设备名称（DHCP）
 
-WebUI 的“协议与接口”中提供“同步系统设备名称（DHCP）”开关，默认关闭。开启后，只有 WSD 设备名称不是默认值 `ANDROIDSMB` 时才会修改系统设备名称。
+WebUI 的“高级 → 网络发现与设备名称”中提供“同步系统设备名称（DHCP）”开关，默认关闭。开启后，只有 WSD 设备名称不是默认值 `ANDROIDSMB` 时才会修改系统设备名称。
 
 - 写入 `Settings.Global.revise_device_name`（系统设置里的手机名称）、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；不存在的项只报错，不中止其他写入。
 - 开机完成并等 Settings 就绪后同步一次；修改 WSD 名称或打开开关时立即同步。
@@ -433,7 +456,7 @@ sh "$MODDIR/control.sh" save_restart \
 
 ## 日志与诊断
 
-WebUI 的“查看日志”可以显示模块日志、实时网络诊断与 Samba 日志。
+WebUI 的“更多 → 维护”中，点击“模块日志”“运行状态”“smb.conf”或“诊断信息”会打开只读弹窗，支持复制和关闭；诊断信息展示 PID、Samba／smbctl 版本、协议范围、WSD／NetBIOS 运行状态和密码状态，并支持复制原始状态信息。
 
 日志只保留本次开机期间的内容；手机重启后会自动清除，不再保留跨重启的历史归档。
 
@@ -466,7 +489,7 @@ su
 - 监听器按 `AUTO_START` 和 `AUTO_RECONNECT` 的状态存活；开启自动重连时断网保留低功耗等待，手动停止始终终止监听器。
 - 异常记录写入 `module.log`；Samba 标准输出与错误输出保留在 `runtime/log`。
 - FUSE 修复启动时通过 `statfs` 检测 `/storage/emulated/0` 的挂载类型；非 FUSE 挂载（例如旧版 Android 的 sdcardfs）只记录一行“跳过”，不执行 FUSE rename/unlink 逻辑。
-- 停止服务时会通过 pidfd 发送 SIGTERM，超时后发送 SIGKILL 并等待退出；覆盖 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg`、`wsdd2`、原生/Java WSD 多播锁辅助进程和监听器，并清理已退出 Samba worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件。主界面的“停止 SMB 服务”和维护中心的“停止全部相关服务”执行同一完整流程；一次性通知辅助进程会在停止命令返回前完成或超时回收，不常驻。
+- 停止服务时会通过 pidfd 发送 SIGTERM，超时后发送 SIGKILL 并等待退出；覆盖 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad`、`rpcd_winreg`、`wsdd2`、原生/Java WSD 多播锁辅助进程和监听器，并清理已退出 Samba worker 遗留的 `runtime/private/msg.sock` 与 `runtime/ncalrpc/np` socket 文件。主界面的“停止 SMB 服务”和“更多 → 维护”的“停止全部相关服务”执行同一完整流程；一次性通知辅助进程会在停止命令返回前完成或超时回收，不常驻。
 - 系统通知默认关闭；开启后启动成功显示“SMB Server／正在运行”，断网等待显示“已暂停，等待可信网络”，手动停止显示“已停止”。每次发送都启动一次性 `app_process`，直接调用现有通知 Dex，使用独立会话并迁入根 cgroup，最多等待 3 秒，超时则回收，无常驻通知服务。
 - 关闭通知开关后不再发送新通知；已经显示的通知无法由现有 Dex 撤回，需要用户手动划掉。通知正文使用简体，标题为 `SMB Server`；通知渠道名为英文 `SMB Server`。
 - 没有常驻定时巡检。Samba 自身的连接与协议计时器仍可能使用 CPU／网络，不宣称整个服务零功耗。
@@ -522,6 +545,7 @@ bin/wsdd2                        WSD/LLMNR 发现守护进程
 bin/smbwsdlock                   原生 Wi‑Fi 多播锁辅助进程（Android 10+）
 bin/smbwsdlock.dex               Wi‑Fi 多播锁 Java 回退 Dex（Android 9）
 webroot/                         WebUI
+webui/                           WebUI 源码（Svelte 5 + Vite + TypeScript）
 docs/                            验证记录与界面截图
 ```
 
@@ -537,6 +561,17 @@ python scripts/package_module.py
 ```
 
 `native/build.ps1` 会使用 NDK r30 的 `clang.exe` 链接 `aarch64-linux-android`，Cargo 依赖来自仓库内 `vendor/`，构建时需要 `--offline --locked`。生成的 `smbctl` 会复制到 `bin/smbctl`。
+
+WebUI 源码在 `webui/`，构建产物直接写入 `webroot/`，不要手工编辑 `webroot/`。需要 Node.js 22.12+（当前使用 Node 24）：
+
+```powershell
+cd webui
+npm ci
+npm run check
+npm run build
+```
+
+构建目标固定为 WebView 96（Chrome 96），不生成旧 WebView 兼容包。`webroot/index.html` 带有旧 WebView 更新提示；`customize.sh` 会在安装结束时打印最低 WebView 提醒。
 
 WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构建：
 
@@ -566,7 +601,7 @@ Samba 4.25.3 构建示例：
 python scripts/package_module.py
 ```
 
-输出到 `dist/SMB-Server-V1.0.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
+输出到 `dist/SMB-Server-V1.1.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 

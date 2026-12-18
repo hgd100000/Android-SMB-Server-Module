@@ -70,7 +70,21 @@ Rust 依赖的许可证文件保留在 `native/smbctl/vendor/<crate>/` 中；从
 - 构建脚本：`native/wsdd2/build.ps1`，使用 Android NDK r30 API 28 生成 ARM64 动态可执行文件 `bin/wsdd2`。
 - wsdd2 用于 Windows 10/11 的 WSD 网络发现，并同时提供 LLMNR 名称解析。
 
-## 7. 源码与发布说明
+## 7. WebUI 前端依赖
+
+WebUI 使用 Svelte 5，源码位于 `webui/`，构建产物写入 `webroot/`。
+
+| 组件 | 版本 | 许可证 | 分发方式 |
+|---|---|---|---|
+| Svelte | 5.61.1 | MIT | 客户端运行时随 `webroot/assets/*.js` 打包 |
+| clsx | 2.1.1 | MIT | 由 Svelte 运行时引入并打包 |
+| esm-env | 1.2.2 | MIT | 由 Svelte 运行时引入并打包 |
+
+- 许可证原文：`licenses/third-party/svelte/LICENSE.md`、`licenses/third-party/clsx/LICENSE`、`licenses/third-party/esm-env/LICENSE.md`。
+- 构建工具（Vite 8.4.4、`@sveltejs/vite-plugin-svelte` 7.3.3、TypeScript 5.9.3、`svelte-check`）只用于开发和构建，不随模块 WebUI 分发。
+- WebUI 不使用 Material Web、Miuix、远程字体、远程 CSS 或 CDN。
+
+## 8. 源码与发布说明
 
 - 源码仓库：https://github.com/hgd100000/Android-SMB-Server-Module
 - 上游第三方源码归档保存在 `build/upstream-source/`。

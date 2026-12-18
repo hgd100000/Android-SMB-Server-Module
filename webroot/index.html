@@ -1,253 +1,77 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hans">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Android SMB Server</title>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#00658c" />
+    <link rel="icon" href="data:," />
+    <title>SMB Server</title>
     <script>
-    (function () {
+      (function () {
         try {
-            var theme = localStorage.getItem("smbdwebui_theme") || "auto";
-            if (theme !== "auto") document.documentElement.setAttribute("data-theme", theme);
-        } catch (e) {}
-    })();
+          var follow = localStorage.getItem('smbdwebui_theme_follow');
+          var theme = localStorage.getItem('smbdwebui_theme');
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved;
+          if (follow === '1') {
+            resolved = dark ? 'dark' : 'light';
+          } else if (follow === '0') {
+            resolved = (theme === 'light' || theme === 'dark' || theme === 'oled')
+              ? theme
+              : (dark ? 'dark' : 'light');
+          } else if (theme === 'light' || theme === 'dark' || theme === 'oled') {
+            resolved = theme;
+          } else {
+            resolved = dark ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.style.colorScheme = resolved === 'oled' ? 'dark' : resolved;
+        } catch (error) {
+          // Theme setup is optional; the app applies it again after startup.
+        }
+      })();
     </script>
-    <link rel="stylesheet" href="./assets/style.css">
-    <link rel="stylesheet" href="./assets/liquid-glass.css">
-</head>
-<body class="stopped">
-    <div id="toast-container" class="toast-wrap" role="status" aria-live="polite"></div>
-    <header class="glass-brand"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="14" width="18" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>ANDROID SMB SERVER</header>
-
-    <div class="status-line" id="status-container">
-        <span class="dot"></span>
-        <span id="status-text" style="font-weight: 700; font-size: 14px;">检测中...</span>
-        <span id="pid-badge" class="hidden" style="font-family: monospace; font-size: 11px; padding: 1px 6px; background: var(--bdr2); border-radius: 4px; color: var(--t2);"></span>
-        <span style="flex:1"></span>
-        <span id="smb-version" style="font-family: monospace; font-size: 11px; color: var(--t3)">v...</span>
-    </div>
-
-    <div class="btn-row">
-        <button class="btn btn-primary" id="btn-start"><span data-i18n="btnStart">启动服务</span></button>
-        <button class="btn btn-danger" id="btn-stop"><span data-i18n="btnStop">停止服务</span></button>
-    </div>
-
-    <button class="btn btn-secondary" id="btn-restart" style="width:100%; margin-bottom:15px; padding:12px;">
-        <span data-i18n="btnRestart">重启 SMB 服务</span>
-    </button>
-
-    <div class="tab-btn-row">
-        <button class="tab-btn active" data-tab="status"> <span data-i18n="tabStatus">当前状态</span></button>
-        <button class="tab-btn" data-tab="settings"> <span data-i18n="tabSettings">基本设置</span></button>
-        <button class="tab-btn" data-tab="logs"> <span data-i18n="tabLogs">查看日志</span></button>
-        <button class="tab-btn" data-tab="tools"> <span data-i18n="tabTools">维护中心</span></button>
-    </div>
-
-    <div id="tab-status" class="tab-content active">
-        <div class="card">
-            <h3 data-i18n="statusTitle">SMB 共享状态</h3>
-            <div class="kv"><b data-i18n="shareLabel">共享</b><span id="st-share-count">-</span></div>
-            <div id="st-shares" class="share-status-list"></div>
-            <div class="kv"><b data-i18n="protocol">SMB 协议</b><span id="st-protocol" class="mono">-</span></div>
-            <div class="kv"><b data-i18n="interfaces">绑定接口</b><span id="st-interfaces" class="mono">-</span></div>
-            <div class="kv"><b data-i18n="authMode">认证模式</b><span id="st-auth-mode">-</span></div>
-            <div class="kv" id="st-username-row"><b data-i18n="username">SMB 用户名</b><span id="st-smb-username" class="mono">-</span></div>
-            <div class="kv" id="st-password-row"><b data-i18n="passwordStatusLabel">密码状态</b><span id="st-password-status">-</span></div>
-        </div>
-
-        <div class="card">
-            <h3 data-i18n="appearanceTitle">外观</h3>
-            <div class="setting-sub" style="margin-bottom:8px;" data-i18n="themeTitle">主题</div>
-            <div class="theme-grid" style="margin-bottom:0">
-                <button class="btn btn-secondary" data-theme-btn="auto"><span data-i18n="themeAuto">跟随系统</span></button>
-                <button class="btn btn-secondary" data-theme-btn="light"><span data-i18n="themeLight">浅色</span></button>
-                <button class="btn btn-secondary" data-theme-btn="dark"><span data-i18n="themeDark">深色</span></button>
-                <button class="btn btn-secondary" data-theme-btn="oled"><span data-i18n="themeOled">OLED 黑</span></button>
-            </div>
-            <div class="setting-sub" style="margin:12px 0 8px;" data-i18n="languageTitle">语言</div>
-            <select class="input" id="language-select" aria-label="语言">
-                <option value="zh-Hans" selected>简体中文</option>
-                <option value="zh-Hant">繁体中文</option>
-                <option value="en">English</option>
-            </select>
-        </div>
-    </div>
-
-    <div id="tab-settings" class="tab-content">
-        <div class="card live-apply-card">
-            <div class="setting-title" data-i18n="liveApplyTitle">即时应用</div>
-            <div class="setting-sub" data-i18n="liveApplyDesc">所有设置会自动保存；服务运行中时，必要设置会自动重启应用。</div>
-            <div id="live-apply-state" class="small" style="margin-top:8px;"></div>
-        </div>
-        <div class="card">
-            <h3 data-i18n="authSettings">认证设置</h3>
-            <div class="field">
-                <label data-i18n="authMode">认证模式</label>
-                <select class="input" id="conf-AUTH_MODE">
-                    <option value="guest" data-i18n="authGuest">Guest / 匿名</option>
-                    <option value="user" data-i18n="authUser">用户名 / 密码</option>
-                </select>
-            </div>
-            <div class="field">
-                <label data-i18n="username">SMB 用户名</label>
-                <input class="input" id="conf-SMB_USERNAME" autocomplete="username" maxlength="32" placeholder="speedbackup">
-                <div class="small" data-i18n="usernameHint">仅限字母、数字、点、下划线和连字符，最长 32 个字符。</div>
-            </div>
-            <div class="field">
-                <label data-i18n="password">SMB 密码</label>
-                <input class="input" id="auth-password" type="password" autocomplete="new-password" maxlength="256" data-i18n-placeholder="passwordPlaceholder" placeholder="输入新密码后离开输入框立即应用">
-                <div id="password-status" class="small" style="margin-top:6px;"></div>
-                <div class="small" data-i18n="passwordMaskHint">已设置时显示固定遮罩；模块只保存 NT 哈希，无法读回原始密码。</div>
-            </div>
-            <div class="small warn" data-i18n="authHint">账号密码模式会停用 Guest，适合其他手机或 Windows 连接；密码只保存 NT 哈希，不写入 config.conf。</div>
-        </div>
-
-        <div class="card">
-            <h3 data-i18n="shareSettings">共享设置</h3>
-            <div id="shares-editor" class="shares-editor"></div>
-            <button class="btn btn-secondary" id="btn-add-share" type="button" style="width:100%; margin-top:8px;">
-                <span data-i18n="addShare">添加共享</span>
-            </button>
-            <div class="setting-row" style="margin-top:12px;">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="autoStart">开机自动启动</div>
-                        <div class="setting-sub" data-i18n="autoStartDesc">开机时拉起常驻监听；运行中关闭只影响下次开机。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-AUTO_START"><span class="slider"></span></label>
-                </div>
-            </div>
-            <div class="setting-row">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="autoReconnect">网络恢复自动重连</div>
-                        <div class="setting-sub" data-i18n="autoReconnectDesc">服务运行中断网时暂停 SMB 并保留低功耗监听，网络恢复后自动重启；手动停止会结束监听。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-AUTO_RECONNECT"><span class="slider"></span></label>
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <h3 data-i18n="notifySettings">系统通知</h3>
-            <div class="setting-row">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="notifyEnabled">启用系统通知</div>
-                        <div class="setting-sub" data-i18n="notifyEnabledDesc">仅保留一条 SMB Server 通知：运行时显示运行状态，停止后更新为已停止。关闭后不再发送新通知；已显示的通知需手动划掉。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-NOTIFY_ENABLED"><span class="slider"></span></label>
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <h3 data-i18n="protocolInterface">协议与接口</h3>
-            <div class="grid2">
-                <div class="field">
-                    <label data-i18n="minProtocol">最低 SMB 协议</label>
-                    <select class="input" id="conf-MIN_PROTOCOL">
-                        <option>SMB2_02</option><option>SMB2_10</option><option>SMB3</option><option>SMB3_00</option><option>SMB3_02</option><option>SMB3_10</option><option>SMB3_11</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label data-i18n="maxProtocol">最高 SMB 协议</label>
-                    <select class="input" id="conf-MAX_PROTOCOL">
-                        <option>SMB3</option><option>SMB3_11</option><option>SMB3_10</option><option>SMB3_02</option><option>SMB3_00</option><option>SMB2_10</option><option>SMB2_02</option>
-                    </select>
-                </div>
-            </div>
-            <div class="field">
-                <label>Port</label>
-                <input class="input" id="conf-PORT" inputmode="numeric" placeholder="445">
-            </div>
-            <div class="setting-row">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="autoInterfaces">自动加入当前 IPv4</div>
-                        <div class="setting-sub" data-i18n="autoInterfacesDesc">自动检测 Wi‑Fi / 移动网络 IP 并加入 interfaces。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-INTERFACES_AUTO"><span class="slider"></span></label>
-                </div>
-            </div>
-            <div class="setting-row">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="bindInterfaces">只绑定指定接口</div>
-                        <div class="setting-sub" data-i18n="bindInterfacesDesc">通常建议开启；如果连接异常可以关闭。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-BIND_INTERFACES"><span class="slider"></span></label>
-                </div>
-            </div>
-            <div class="field">
-                <label data-i18n="extraInterfaces">额外 interfaces / CIDR</label>
-                <input class="input" id="conf-EXTRA_INTERFACES" placeholder="例如 192.168.0.10/24，可留空">
-            </div>
-            <div class="grid2">
-                <div class="field">
-                    <label data-i18n="netbiosName">WSD 设备名称</label>
-                    <input class="input" id="conf-NETBIOS_NAME" placeholder="ANDROIDSMB">
-                </div>
-                <div class="field">
-                    <label>Workgroup</label>
-                    <input class="input" id="conf-WORKGROUP" placeholder="WORKGROUP">
-                </div>
-            </div>
-            <div class="setting-row">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="wsdDiscovery">Windows 网络发现（WSD）</div>
-                        <div class="setting-sub" data-i18n="wsdDiscoveryDesc">允许 Windows 10/11 在“网络”中发现此设备；服务停止或关闭开关后停止。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-WSD_ENABLED"><span class="slider"></span></label>
-                </div>
-            </div>
-            <div class="setting-row">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="netbiosEnabled">启用 NetBIOS 名称服务（nmbd）</div>
-                        <div class="setting-sub" data-i18n="netbiosEnabledDesc">提供传统 NetBIOS 名称解析，不启用 SMB1；设备名称最多 15 个字符。适合旧版 Windows 或部分 Linux 客户端。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-NETBIOS_ENABLED"><span class="slider"></span></label>
-                </div>
-            </div>
-            <div class="setting-row">
-                <div class="setting-main">
-                    <div>
-                        <div class="setting-title" data-i18n="deviceNameSync">同步系统设备名称（DHCP）</div>
-                        <div class="setting-sub" data-i18n="deviceNameSyncDesc">开启后，开机或修改 WSD 名称时同步系统设备名称；默认名称不修改。修改后请重新开关一次 Wi‑Fi。</div>
-                    </div>
-                    <label class="toggle"><input type="checkbox" id="conf-DEVICE_NAME_SYNC"><span class="slider"></span></label>
-                </div>
-            </div>
-            <div class="small" data-i18n="protocolHint">账号密码模式建议使用 SMB2_02～SMB3_11；旧客户端不兼容时可降低最高协议。</div>
-        </div>
-    </div>
-
-    <div id="tab-logs" class="tab-content">
-        <div class="card">
-            <h3 data-i18n="logsConf">日志 / 配置文件</h3>
-            <div class="btn-row">
-                <button class="btn btn-secondary" id="btn-log"> <span data-i18n="readLog">读取日志</span></button>
-                <button class="btn btn-secondary" id="btn-conf"> <span data-i18n="viewConf">查看 smb.conf</span></button>
-            </div>
-            <pre id="log-content" data-i18n="waiting">等待操作...</pre>
-        </div>
-    </div>
-
-    <div id="tab-tools" class="tab-content">
-        <div class="card">
-            <h3> <span data-i18n="tabTools">维护中心</span></h3>
-            <div class="btn-row">
-                <button class="btn btn-secondary" id="btn-status-text"> <span data-i18n="textStatus">文字状态</span></button>
-                <button class="btn btn-secondary" id="btn-refresh-card"> <span data-i18n="refreshCard">刷新模块卡片</span></button>
-            </div>
-            <button class="btn btn-warn" id="btn-force-stop" style="width:100%; margin-bottom:12px;"> <span data-i18n="forceStop">停止全部相关服务</span></button>
-            <div class="small" data-i18n="forceStopDesc">停止 smbd、RPC、WSD / NetBIOS 与监听器，并释放 Wi‑Fi 多播锁；不影响其他应用。</div>
-            <div class="small" data-i18n="cacheHint">如果模块卡片没有立刻更新，返回模块列表再进入通常会刷新。</div>
-        </div>
-    </div>
-
-    <script src="./assets/index.js"></script>
-</body>
+    <script type="module" crossorigin src="./assets/index-VDUe0Nxt.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-pYGrHFZW.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      (function () {
+        var supported = !!(window.Proxy && window.queueMicrotask &&
+          window.HTMLTemplateElement && Element.prototype.getAnimations);
+        var match = /Chrome\/(\d+)/.exec(navigator.userAgent || '');
+        if (match && Number(match[1]) < 96) supported = false;
+        if (!supported) {
+          window.__SMB_WEBVIEW_UNSUPPORTED__ = true;
+          var code = String(navigator.language || '').toLowerCase();
+          var key = code.indexOf('en') === 0 ? 'en' : code.indexOf('zh') === 0
+            ? (/(hant|tw|hk|mo)/.test(code) ? 'zh-Hant' : 'zh-Hans')
+            : 'zh-Hans';
+          var copyData = {
+            'zh-Hans': {
+              title: '需要更新 WebView',
+              message: '当前 Android System WebView 版本过低，请更新至 96 或更高版本后再打开本页面。'
+            },
+            'zh-Hant': {
+              title: '需要更新 WebView',
+              message: '目前 Android System WebView 版本過低，請更新至 96 或更新版本後再開啟本頁面。'
+            },
+            en: {
+              title: 'WebView update required',
+              message: 'Current Android System WebView is too old. Update it to version 96 or newer to use this page.'
+            }
+          };
+          var copy = copyData[key];
+          var app = document.getElementById('app');
+          app.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;' +
+            'font-family:system-ui,sans-serif;background:#f6f9fb;color:#17212a;">' +
+            '<div style="max-width:420px;padding:20px;border:1px solid #c5d1d9;border-radius:20px;' +
+            'background:#ffffff;"><h1 style="margin:0 0 8px;font-size:20px;">' + copy.title +
+            '</h1><p style="margin:0;line-height:1.6;">' + copy.message + '</p></div></main>';
+        }
+      })();
+    </script>
+  </body>
 </html>

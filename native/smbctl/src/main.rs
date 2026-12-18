@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 mod config;
 mod device_name;
 mod fuse_refresh;
@@ -153,11 +155,6 @@ impl App {
     fn clear_network_wait(&self) {
         let _ = fs::remove_file(self.network_wait_marker());
         let _ = fs::remove_file(self.auto_reconnect_wait_marker());
-    }
-    fn active_auto_start(&self, c: &Config) -> bool {
-        fs::read_to_string(self.rt.join("boot_auto_start"))
-            .map(|v| v.trim() == "1")
-            .unwrap_or_else(|_| c["AUTO_START"] == "1")
     }
     fn finish_boot_wait(&self) {
         if self.boot_waiting() {
@@ -503,7 +500,7 @@ impl App {
         }
         let socks = os::sockets(ps);
         let port = c["PORT"].parse().unwrap_or(445);
-        if c["BIND_INTERFACES"] == "0" && !self.active_auto_start(c) {
+        if c["BIND_INTERFACES"] == "0" {
             return socks.contains(&("0.0.0.0".into(), port))
                 || socks.contains(&("::".into(), port));
         }
@@ -631,6 +628,7 @@ impl App {
             "maxProtocol": c["MAX_PROTOCOL"],
             "effectiveMinProtocol": c["MIN_PROTOCOL"],
             "effectiveMaxProtocol": c["MAX_PROTOCOL"],
+            "bindInterfaces": c["BIND_INTERFACES"],
             "port": c["PORT"],
             "interfaces": os::interfaces(&c,&n).join(" "),
             "trustedLanInterfaces": os::key(&n),
@@ -743,7 +741,7 @@ impl App {
             ("iface", iface.join(" ")),
             (
                 "bind",
-                if c["BIND_INTERFACES"] == "1" || self.active_auto_start(c) {
+                if c["BIND_INTERFACES"] == "1" {
                     "yes"
                 } else {
                     "no"

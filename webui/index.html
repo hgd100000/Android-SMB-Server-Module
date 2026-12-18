@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#00658c" />
+    <link rel="icon" href="data:," />
+    <title>SMB Server</title>
+    <script>
+      (function () {
+        try {
+          var follow = localStorage.getItem('smbdwebui_theme_follow');
+          var theme = localStorage.getItem('smbdwebui_theme');
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved;
+          if (follow === '1') {
+            resolved = dark ? 'dark' : 'light';
+          } else if (follow === '0') {
+            resolved = (theme === 'light' || theme === 'dark' || theme === 'oled')
+              ? theme
+              : (dark ? 'dark' : 'light');
+          } else if (theme === 'light' || theme === 'dark' || theme === 'oled') {
+            resolved = theme;
+          } else {
+            resolved = dark ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.style.colorScheme = resolved === 'oled' ? 'dark' : resolved;
+        } catch (error) {
+          // Theme setup is optional; the app applies it again after startup.
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      (function () {
+        var supported = !!(window.Proxy && window.queueMicrotask &&
+          window.HTMLTemplateElement && Element.prototype.getAnimations);
+        var match = /Chrome\/(\d+)/.exec(navigator.userAgent || '');
+        if (match && Number(match[1]) < 96) supported = false;
+        if (!supported) {
+          window.__SMB_WEBVIEW_UNSUPPORTED__ = true;
+          var code = String(navigator.language || '').toLowerCase();
+          var key = code.indexOf('en') === 0 ? 'en' : code.indexOf('zh') === 0
+            ? (/(hant|tw|hk|mo)/.test(code) ? 'zh-Hant' : 'zh-Hans')
+            : 'zh-Hans';
+          var copyData = {
+            'zh-Hans': {
+              title: '需要更新 WebView',
+              message: '当前 Android System WebView 版本过低，请更新至 96 或更高版本后再打开本页面。'
+            },
+            'zh-Hant': {
+              title: '需要更新 WebView',
+              message: '目前 Android System WebView 版本過低，請更新至 96 或更新版本後再開啟本頁面。'
+            },
+            en: {
+              title: 'WebView update required',
+              message: 'Current Android System WebView is too old. Update it to version 96 or newer to use this page.'
+            }
+          };
+          var copy = copyData[key];
+          var app = document.getElementById('app');
+          app.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;' +
+            'font-family:system-ui,sans-serif;background:#f6f9fb;color:#17212a;">' +
+            '<div style="max-width:420px;padding:20px;border:1px solid #c5d1d9;border-radius:20px;' +
+            'background:#ffffff;"><h1 style="margin:0 0 8px;font-size:20px;">' + copy.title +
+            '</h1><p style="margin:0;line-height:1.6;">' + copy.message + '</p></div></main>';
+        }
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
