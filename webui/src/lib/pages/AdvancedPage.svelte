@@ -16,7 +16,7 @@
   } from '../stores/config';
 
   const protocols = [
-    'SMB2_02', 'SMB2_10', 'SMB3', 'SMB3_00', 'SMB3_02', 'SMB3_10', 'SMB3_11',
+    'SMB2_02', 'SMB2_10', 'SMB3', 'SMB3_00', 'SMB3_02', 'SMB3_11',
   ];
   const maxProtocols = [...protocols].reverse();
 

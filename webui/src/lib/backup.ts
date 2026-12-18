@@ -44,7 +44,6 @@ const PROTOCOLS = new Set([
   'SMB3',
   'SMB3_00',
   'SMB3_02',
-  'SMB3_10',
   'SMB3_11',
 ]);
 const SHARE_KEY = /^SHARE_(\d+)_(NAME|PATH|READ_ONLY|ENABLED)$/;
@@ -116,6 +115,9 @@ export function parseConfigBackup(text: string): Config {
   for (const key of GLOBAL_KEYS) {
     if (config[key] === undefined) invalid(key);
   }
+  // Keep older backups importable after the unsupported dialect was removed.
+  if (config.MIN_PROTOCOL === 'SMB3_10') config.MIN_PROTOCOL = 'SMB3_11';
+  if (config.MAX_PROTOCOL === 'SMB3_10') config.MAX_PROTOCOL = 'SMB3_11';
   for (const key of BOOLEAN_KEYS) {
     if (!['0', '1'].includes(config[key])) invalid(key);
   }
