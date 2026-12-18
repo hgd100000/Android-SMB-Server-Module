@@ -1,6 +1,6 @@
 # RC2 validation (historical) — 2026-10-11
 
-Historical validation record for Samba 4.25.0; the current v0.7beta1 test build uses Samba 4.25.3.
+Historical validation record for Samba 4.25.0; the current v1.3 build uses Samba 4.25.4.
 
 Samba 4.25.0 rebuilt locally with NDK r30 / API 28, size profile and ThinLTO. Four optional TDB mutex request sites now check runtime support. Existing file locking and failure diagnostics remain intact. Five server/RPC binaries changed; smbd SHA256 ea50423427665599605423e2bf545786d376f35bf30cbaede42cea9454813e8c.
 

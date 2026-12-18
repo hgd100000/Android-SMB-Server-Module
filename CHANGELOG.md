@@ -1,9 +1,11 @@
 # v1.3（2026-12-19）
 
+**重要：模块 ID 已从 `smbdwebui` 改为 `android-smb-server`。新包会作为新模块安装，不会自动替换或卸载旧模块，旧数据目录 `/data/adb/smbdwebui` 也不会自动迁移。**
+
+- 旧用户请先在旧模块 WebUI 导出配置，并备份旧目录的 `config.conf`、`runtime/private/smbpasswd`、`runtime/private/username.map` 和 `runtime/private/secrets.tdb`；更新后停止或禁用旧模块，在新模块设置 SMB 密码并导入配置，或把上述文件复制到 `/data/adb/android-smb-server/` 对应位置。确认新模块正常后再卸载旧模块；旧模块卸载会删除 `/data/adb/smbdwebui`。配置备份不包含密码哈希。
 - 模块名称改为 `Android SMB Server`。
-- 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`；模块路径、WebUI、Samba 运行时路径、通知和 WSD 标识均已与模块 ID 解耦。
-- 从旧 ID `smbdwebui` 更新时，新包会作为 `android-smb-server` 安装，不会自动替换或卸载旧模块，旧数据目录 `/data/adb/smbdwebui` 也不会自动迁移。旧用户请先在旧模块 WebUI 导出配置，并备份旧目录的 `config.conf`、`runtime/private/smbpasswd`、`runtime/private/username.map` 和 `runtime/private/secrets.tdb`；更新后停止或禁用旧模块，在新模块设置 SMB 密码并导入配置，或把上述文件复制到 `/data/adb/android-smb-server/` 对应位置。确认新模块正常后再卸载旧模块；旧模块卸载会删除 `/data/adb/smbdwebui`。配置备份不包含密码哈希。
-- Samba 4.25.3 已重新编译；模块目录和默认日志目录改为通过 `ANDROID_SMB_LIBEXECDIR`、`ANDROID_SMB_LOGFILEBASE` 在运行时注入。
+- 运行时数据目录固定为 `/data/adb/android-smb-server`；模块路径、WebUI、Samba 运行时路径、通知和 WSD 标识均已与模块 ID 解耦。
+- Samba 升级到安全更新版本 4.25.4 并重新编译；模块目录和默认日志目录改为通过 `ANDROID_SMB_LIBEXECDIR`、`ANDROID_SMB_LOGFILEBASE` 在运行时注入。
 - 通知和 WSD 使用独立命名空间，避免与原项目共用全局标识。
 - 设置和高级页面改为单列卡片布局，宽屏下沿用统一的 1040px 页面宽度，避免双列卡片高度不一致造成的错位。
 - 模块版本调整为 `v1.3`（`versionCode 69`）；Rust 管理核心保持 `1.0.0`。

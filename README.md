@@ -10,7 +10,7 @@
 - 作者：Neet
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
 - 架构：`arm64-v8a`
-- Samba：`4.25.3`
+- Samba：`4.25.4`
 - Samba 六个服务 ELF（`smbd`、`nmbd` 与四个 RPC 辅助程序）已使用 NDK r30、API 28 重建
 
 > **安全警告**：当前默认配置使用 Guest 匿名认证，并把整个内部存储 `/storage/emulated/0` 以读写方式共享。任何能访问手机局域网 IP 和 TCP 445 端口的设备，都可以读取、修改或删除内部存储中的文件。建议立即改用账号密码模式，并按需缩小共享范围。不要把 TCP 445 直接暴露到互联网。
@@ -36,7 +36,7 @@
 - 模块名称改为 `Android SMB Server`。
 - 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`；模块路径、WebUI、Samba 运行时路径、通知和 WSD 标识均已与模块 ID 解耦。
 - 从旧 ID `smbdwebui` 更新时，新包会作为 `android-smb-server` 安装，不会自动替换或卸载旧模块，旧数据也不会自动迁移；具体步骤见“安装 → 从旧模块 ID 升级”。
-- Samba 4.25.3 已重新编译，模块目录和默认日志目录改为运行时环境变量注入。
+- Samba 已升级到安全更新版本 4.25.4 并重新编译，模块目录和默认日志目录改为运行时环境变量注入。
 - 设置和高级页面改为单列卡片布局，宽屏下沿用统一的 1040px 页面宽度，避免双列卡片高度不一致造成的错位。
 
 ## v1.2（2026-12-19）主要改动
@@ -65,7 +65,7 @@
 
 ## 功能
 
-- 内置 Samba 4.25.3 `smbd`、`nmbd` 与四个 RPC 辅助程序。
+- 内置 Samba 4.25.4 `smbd`、`nmbd` 与四个 RPC 辅助程序。
 - 六个服务器 ELF 均为 ARM64 完整静态链接，无 `PT_INTERP` 或 `DT_NEEDED`。
 - WebUI 支持启动、停止与重启 SMB 服务。
 - 支持多个共享，每个共享单独配置名称、路径与只读状态。
@@ -624,7 +624,7 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 ./native/wsdlock/build-native.ps1 -Ndk <NDK r30 路径>
 ```
 
-本版使用 Samba 4.25.3 源码重新编译 `smbd`、`nmbd`、四个 RPC 辅助程序和测试用 `smbclient`，模块只打包前六个服务器 ELF；同时更新 Rust 管理核心、WebUI、模块入口脚本和元数据。
+本版使用 Samba 4.25.4 源码重新编译 `smbd`、`nmbd`、四个 RPC 辅助程序和测试用 `smbclient`，模块只打包前六个服务器 ELF；同时更新 Rust 管理核心、WebUI、模块入口脚本和元数据。
 
 通知 Dex 可使用 JDK 17 与 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio。构建前设置 `JAVA_HOME` 和 `ANDROID_HOME`：
 
@@ -633,10 +633,10 @@ WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构
 ./native/wsdlock/build.ps1 -Sdk $env:ANDROID_HOME
 ```
 
-Samba 4.25.3 构建示例：
+Samba 4.25.4 构建示例：
 
 ```powershell
-./build/build.ps1 -SambaVersion 4.25.3 -DeviceSerial <ARM64 设备序列号>
+./build/build.ps1 -SambaVersion 4.25.4 -DeviceSerial <ARM64 设备序列号>
 ```
 
 重新打包：
@@ -649,7 +649,7 @@ python scripts/package_module.py
 
 只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
 
-Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本版使用 Samba 4.25.3 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存目录、ADB、MSYS2、GPG 等环境路径按脚本和环境变量自行配置。
+Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本版使用 Samba 4.25.4 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存目录、ADB、MSYS2、GPG 等环境路径按脚本和环境变量自行配置。
 
 ## 许可与第三方组件
 

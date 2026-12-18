@@ -279,7 +279,7 @@ $AnswerFile = Join-Path $Cache "cross-answers-$Version-r30-api28.txt"
 # Bionic/Linux provides POSIX fcntl record locks. Samba's configure source
 # probe hits a Waf gccdeps path-index issue on Windows when including ../tests.
 $FcntlLockAnswer = 'Checking whether fcntl locking is available: OK'
-# The 4.25.3 secure-mkstemp probe creates files under /tmp, which does not
+# The 4.25.x secure-mkstemp probe creates files under /tmp, which does not
 # exist on Android even though Bionic's mkstemp is O_EXCL and 0600.
 $SecureMkstempAnswer = 'Checking for HAVE_SECURE_MKSTEMP: OK'
 $CurrentAnswers = @(Get-Content -LiteralPath $AnswerFile -ErrorAction SilentlyContinue |

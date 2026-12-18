@@ -16,9 +16,9 @@
 
 ## 3. Samba
 
-- 版本：**Samba 4.25.3**
+- 版本：**Samba 4.25.4**
 - 许可证：**GPL-3.0-or-later**；部分组件为 **LGPL-3.0-or-later**，具体以各文件为准。
-- 源码归档：`build/upstream-source/samba-4.25.3.tar.gz`，签名和公钥在同目录。
+- 源码归档：`build/upstream-source/samba-4.25.4.tar.gz`，签名和公钥在同目录。
 - 构建资料：`build/tools/samba_android/`，包括 `build-samba.sh`、`patch-samba.py`、`build-crypto.sh` 等。
 - Samba 源码包内附带的第三方组件许可证（包括 Heimdal、popt、quic、ldb、talloc、tdb、tevent 等）已提取到 `licenses/third-party/samba/`；完整许可证文本也保留在源码归档中。
 
