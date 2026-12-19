@@ -15,11 +15,11 @@ $OutputEncoding = $Utf8
 $env:PYTHONUTF8 = '1'
 $env:LC_ALL = 'C.UTF-8'
 $Repo = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Cache = if ($env:DSH_SAMBA_BUILD_CACHE) { $env:DSH_SAMBA_BUILD_CACHE } else { Join-Path $env:USERPROFILE 'SambaAndroidBuild' }
+$Cache = if ($env:DSH_SAMBA_BUILD_CACHE) { $env:DSH_SAMBA_BUILD_CACHE } elseif ($env:SAMBA_BUILD_CACHE) { $env:SAMBA_BUILD_CACHE } else { Join-Path $env:USERPROFILE 'SambaAndroidBuild' }
 $Work = Join-Path $Cache 'work-r30-api28-ident-v1'
 $Tool = Join-Path $Cache 'toolchain'
 $NdkZip = Join-Path $Cache 'android-ndk-r30-windows.zip'
-$Ndk = if ($env:DSH_ANDROID_NDK) { $env:DSH_ANDROID_NDK } else { Join-Path $Tool 'android-ndk-r30' }
+$Ndk = if ($env:DSH_ANDROID_NDK) { $env:DSH_ANDROID_NDK } elseif ($env:ANDROID_NDK_ROOT) { $env:ANDROID_NDK_ROOT } elseif ($env:ANDROID_NDK_HOME) { $env:ANDROID_NDK_HOME } else { Join-Path $Tool 'android-ndk-r30' }
 $SourceRoot = Join-Path $Work 'src'
 $DepsRoot = Join-Path $Cache 'deps'
 $DepsSource = Join-Path $DepsRoot 'src-r30-api28'
@@ -33,10 +33,13 @@ if ($BuildProfile -eq 'size') {
     $SourceRoot = Join-Path $Work 'src'
     $OutDir = Join-Path $Repo 'dist\android-arm64-size'
 }
-$Adb = if ($env:DSH_ADB) { $env:DSH_ADB } else { 'C:\platform-tools\adb.exe' }
-$MsysRoot = if ($env:DSH_MSYS_ROOT) { $env:DSH_MSYS_ROOT } else { 'C:\msys64' }
+$Adb = if ($env:DSH_ADB) { $env:DSH_ADB } elseif ($env:ANDROID_SDK_ROOT) { Join-Path $env:ANDROID_SDK_ROOT 'platform-tools\adb.exe' } elseif ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe' } else { 'C:\platform-tools\adb.exe' }
+$MsysRoot = if ($env:DSH_MSYS_ROOT) { $env:DSH_MSYS_ROOT } elseif ($env:MSYS2_ROOT) { $env:MSYS2_ROOT } else { 'C:\msys64' }
 $MsysBash = if ($env:DSH_MSYS_BASH) { $env:DSH_MSYS_BASH } else { Join-Path $MsysRoot 'usr\bin\bash.exe' }
-$Gpg = if ($env:DSH_GPG) { $env:DSH_GPG } else { 'C:\Program Files\Git\usr\bin\gpg.exe' }
+$Gpg = if ($env:DSH_GPG) { $env:DSH_GPG } else {
+    $GpgCommand = Get-Command gpg.exe -ErrorAction SilentlyContinue
+    if ($GpgCommand) { $GpgCommand.Source } else { 'C:\Program Files\Git\usr\bin\gpg.exe' }
+}
 $ExpectedNdkSha1 = '9bf167a1985fa7d4a036186b78f702eab9179408'
 $SambaSigningFingerprint = '81F5E2832BD2545A1897B713AA99442FB680B620'
 
@@ -137,18 +140,18 @@ $Sig = "$Tar.asc"
 $Key = Join-Path $Cache 'samba-pubkey.asc'
 $Source = Join-Path $SourceRoot "samba-$Version"
 if (-not (Test-Path $TarGz)) {
-    $Seed = Join-Path $Repo ".build\samba-$Version.tar.gz"
-    if (Test-Path $Seed) { Copy-Item -LiteralPath $Seed -Destination $TarGz }
+    $Seed = @((Join-Path $Repo ".build\samba-$Version.tar.gz"), (Join-Path $Repo "upstream-source\samba-$Version.tar.gz")) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($Seed -and (Test-Path -LiteralPath $Seed)) { Copy-Item -LiteralPath $Seed -Destination $TarGz }
     else { Invoke-WebRequest -UseBasicParsing "https://download.samba.org/pub/samba/stable/samba-$Version.tar.gz" -OutFile $TarGz }
 }
 if (-not (Test-Path $Sig)) {
-    $Seed = Join-Path $Repo ".build\samba-$Version.tar.asc"
-    if (Test-Path $Seed) { Copy-Item -LiteralPath $Seed -Destination $Sig }
+    $Seed = @((Join-Path $Repo ".build\samba-$Version.tar.asc"), (Join-Path $Repo "upstream-source\samba-$Version.tar.asc")) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($Seed -and (Test-Path -LiteralPath $Seed)) { Copy-Item -LiteralPath $Seed -Destination $Sig }
     else { Invoke-WebRequest -UseBasicParsing "https://download.samba.org/pub/samba/stable/samba-$Version.tar.asc" -OutFile $Sig }
 }
 if (-not (Test-Path $Key)) {
-    $Seed = Join-Path $Repo '.build\samba-pubkey.asc'
-    if (Test-Path $Seed) { Copy-Item -LiteralPath $Seed -Destination $Key }
+    $Seed = @((Join-Path $Repo '.build\samba-pubkey.asc'), (Join-Path $Repo 'upstream-source\samba-pubkey.asc')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($Seed -and (Test-Path -LiteralPath $Seed)) { Copy-Item -LiteralPath $Seed -Destination $Key }
     else { Invoke-WebRequest -UseBasicParsing 'https://download.samba.org/pub/samba/samba-pubkey.asc' -OutFile $Key }
 }
 $GpgHome = Join-Path $Cache 'gnupg'
@@ -211,8 +214,16 @@ $Dependencies = @(
 foreach ($Dependency in $Dependencies) {
     $ArchivePath = Join-Path $DepsRoot $Dependency.Archive
     $SignaturePath = "$ArchivePath.sig"
-    if (-not (Test-Path $ArchivePath)) { Invoke-WebRequest -UseBasicParsing $Dependency.Url -OutFile $ArchivePath }
-    if (-not (Test-Path $SignaturePath)) { Invoke-WebRequest -UseBasicParsing $Dependency.SigUrl -OutFile $SignaturePath }
+    if (-not (Test-Path $ArchivePath)) {
+        $Seed = Join-Path $Repo "upstream-source\$($Dependency.Archive)"
+        if (Test-Path -LiteralPath $Seed) { Copy-Item -LiteralPath $Seed -Destination $ArchivePath }
+        else { Invoke-WebRequest -UseBasicParsing $Dependency.Url -OutFile $ArchivePath }
+    }
+    if (-not (Test-Path $SignaturePath)) {
+        $Seed = Join-Path $Repo "upstream-source\$($Dependency.Archive).sig"
+        if (Test-Path -LiteralPath $Seed) { Copy-Item -LiteralPath $Seed -Destination $SignaturePath }
+        else { Invoke-WebRequest -UseBasicParsing $Dependency.SigUrl -OutFile $SignaturePath }
+    }
     $ArchivePosix = (ConvertTo-MsysPath $ArchivePath)
     $SignaturePosix = (ConvertTo-MsysPath $SignaturePath)
     # GPG writes successful verification diagnostics to stderr. Windows
@@ -246,7 +257,9 @@ foreach ($Dependency in $Dependencies) {
 # Samba's Waf configuration needs Parse::Yapp::Driver from this pure-Perl
 # CPAN distribution. Keep it private to the build cache and pin the archive.
 if (-not (Test-Path $PerlDependencyArchive)) {
-    Invoke-WebRequest -UseBasicParsing 'https://cpan.metacpan.org/authors/id/W/WB/WBRASWELL/Parse-Yapp-1.21.tar.gz' -OutFile $PerlDependencyArchive
+    $Seed = Join-Path $Repo 'upstream-source\Parse-Yapp-1.21.tar.gz'
+    if (Test-Path -LiteralPath $Seed) { Copy-Item -LiteralPath $Seed -Destination $PerlDependencyArchive }
+    else { Invoke-WebRequest -UseBasicParsing 'https://cpan.metacpan.org/authors/id/W/WB/WBRASWELL/Parse-Yapp-1.21.tar.gz' -OutFile $PerlDependencyArchive }
 }
 $PerlDependencySha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $PerlDependencyArchive).Hash.ToUpperInvariant()
 if ($PerlDependencySha256 -ne '3810E998308FBA2E0F4F26043035032B027CE51CE5C8A52A8B8E340CA65F13E5') {

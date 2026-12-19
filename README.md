@@ -594,6 +594,8 @@ docs/                            验证记录与界面截图
 
 ## 开发构建
 
+完整的环境准备、环境变量和逐步构建命令见 [BUILDING.md](BUILDING.md)。
+
 Windows 下重新编译 Rust 管理核心：
 
 ```powershell
