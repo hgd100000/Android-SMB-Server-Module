@@ -25,7 +25,7 @@
 
 ## 维护说明
 
-作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品继续开发；本项目的后续代码、构建、发布与文档更新均由 AI 编程助手 DeepSeek 完成，作者主要负责提出需求和确认结果。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
+作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品继续开发。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
 ## 上游来源与署名
 
@@ -203,18 +203,15 @@
 5. 确认新模块运行正常后，再卸载旧模块。旧模块的卸载脚本会删除 `/data/adb/smbdwebui`。
 
 > 如需保留原来的 SMB 密码，推荐直接复制 `config.conf` 和 `runtime/private/` 下的 `smbpasswd`、`username.map`、`secrets.tdb`；只导入 JSON 配置备份不会恢复密码。
->
-> 固定数据目录 `/data/adb/android-smb-server` 会被后续模块 ID 共用；当前 `uninstall.sh` 仍会删除该目录。以后再次更换模块 ID 时，卸载旧模块前需要先备份配置与密码，或先调整卸载逻辑。
 
 ## 模块自动更新
 
 本版本在 `module.prop` 中增加了 `updateJson`，指向本仓库的 [`update.json`](https://raw.githubusercontent.com/hgd100000/Android-SMB-Server-Module/main/update.json)。支持 `updateJson` 的模块管理器会读取该清单，并从 GitHub Release 下载新版本。
 
 - 自动更新只对已经安装带 `updateJson` 的版本生效；旧版本需要手动安装一次本版本后，才能启用后续自动更新。
-- 本版本发布后，旧 ID `smbdwebui` 的更新器也会读取同一个 `update.json`；旧用户看到更新提示后，请按“安装 → 从旧模块 ID `smbdwebui` 升级”操作，不要直接把旧模块当作已被替换。
+- 旧 ID `smbdwebui` 的更新器也会读取同一个 `update.json`；旧用户看到更新提示后，请按“安装 → 从旧模块 ID `smbdwebui` 升级”操作，不要直接把旧模块当作已被替换。
 - 更新清单包含 `version`、`versionCode`、`zipUrl` 与 `changelog`；`zipUrl` 指向对应 Release 的安装包，`changelog` 指向该版本的更新日志。
 - 发布新版本时，需要同步递增 `module.prop` 的 `version`/`versionCode`、更新仓库根目录 `update.json`，并创建对应 GitHub Release，上传 ZIP 与只包含当前版本的 `changelog.md`（由 `scripts/package_module.py` 从完整 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md) 提取并生成 `dist/changelog.md`）；完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 文件按 `SMB-Server-V{版本}.zip` 命名（如 `v0.5` → `SMB-Server-V0.5.zip`）。ZIP SHA256 写入 Release 说明，不再上传独立 `.sha256` 附件（历史 `v0.4` 资产保持原样）。
-- 测试版使用 `v{目标版本}beta{序号}`（如 `v0.7beta1`、`v0.7beta2`），`versionCode` 沿用上一正式版；正式版使用 `v{目标版本}` 并将 `versionCode` 加 1。日常开发不必急于生成发布包，确认需要测试或发版时再打包。
 
 ## 首次设置
 
