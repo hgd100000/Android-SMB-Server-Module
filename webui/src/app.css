@@ -1288,6 +1288,19 @@ a:focus-visible,
   margin-bottom: 12px;
 }
 
+.diagnostics-list .row-copy {
+  flex: 0 0 auto;
+}
+
+.diagnostics-list .row-title {
+  white-space: nowrap;
+}
+
+.diagnostics-list .row-value {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .snackbar {
   position: fixed;
   left: 50%;

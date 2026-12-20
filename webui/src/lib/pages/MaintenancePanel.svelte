@@ -23,6 +23,9 @@
     .filter(item => item.included !== false)
     .map(item => `${item.name} · ${item.address}`)
     .join(' / ');
+  $: diagnosticsNetworkWatch = $status?.networkWatchMode === 'rust-rtnetlink-inotify-pidfd'
+    ? 'rtnetlink + inotify + pidfd'
+    : ($status?.networkWatchMode || '-');
 
   async function showOutput(kind: OutputKind) {
     if (outputLoading) return;
@@ -185,7 +188,7 @@
         </div>
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.networkWatchLabel}</span></div>
-          <span class="row-value mono">{$status?.networkWatchMode || '-'}</span>
+          <span class="row-value mono">{diagnosticsNetworkWatch}</span>
         </div>
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.wsdLabel}</span></div>
