@@ -610,6 +610,13 @@ impl App {
         let running = self.ready_with(&c, &n, &ps);
         let lock_native = !self.wsd_lock_native_pids()?.is_empty();
         let lock_java = !self.wsd_lock_java_pids()?.is_empty();
+        let wsd_pids = self.wsd_pids()?;
+        let wsd_interfaces = wsd_pids
+            .iter()
+            .filter_map(|process| self.wsd_interface(process.pid))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
         let waiting_storage = c["ENABLED"] == "1" && !self.shares_ready(&c)?;
         let waiting_network = c["ENABLED"] == "1" && n.is_empty();
         let share_addresses = |name: &str| {
@@ -696,7 +703,8 @@ impl App {
             "lanGuard": true,
             "networkWatchMode": "rust-rtnetlink-inotify-pidfd",
             "wsdEnabled": c["WSD_ENABLED"],
-            "wsdRunning": !self.wsd_pids()?.is_empty(),
+            "wsdRunning": !wsd_pids.is_empty(),
+            "wsdInterfaces": wsd_interfaces,
             "netbiosEnabled": c["NETBIOS_ENABLED"],
             "netbiosName": c["NETBIOS_NAME"],
             "netbiosRunning": !self.netbios_pids()?.is_empty(),

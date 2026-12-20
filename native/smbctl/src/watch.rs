@@ -1,4 +1,4 @@
-use crate::{config, fuse_refresh, media_scan, os, storage, App, Result};
+use crate::{config, fuse_refresh, logs, media_scan, os, storage, App, Result};
 use std::{
     collections::VecDeque,
     fs,
@@ -275,7 +275,7 @@ pub fn run(a: &App) -> Result<()> {
         0o600,
     )?;
     let _pid_file = PidFile(pid_path);
-    a.log("WATCH 启动：rtnetlink + inotify + pidfd + CE 属性事件；无周期定时器");
+    a.log("WATCH 启动：rtnetlink + inotify + pidfd + CE 属性事件；事件驱动");
     if fuse_refresh::supported() {
         a.log("FUSE 修复：启用");
     } else {
@@ -292,8 +292,13 @@ pub fn run(a: &App) -> Result<()> {
     let mut crashes = VecDeque::new();
     let mut loss_deadline: Option<Instant> = None;
     let mut network_loss_handled = false;
+    let mut log_cap_deadline = Instant::now() + Duration::from_secs(30);
 
     while !STOP.load(Ordering::Relaxed) {
+        if Instant::now() >= log_cap_deadline {
+            logs::cap_runtime(&a.rt);
+            log_cap_deadline = Instant::now() + Duration::from_secs(30);
+        }
         if let Ok(c) = a.load() {
             if let Ok(paths) = a.share_paths(&c) {
                 if ce
@@ -519,7 +524,11 @@ pub fn run(a: &App) -> Result<()> {
                 .min(i32::MAX as u128)
                 .max(1) as i32
         };
-        let timeout = [retry.map(remaining), loss_deadline.map(remaining)]
+        let timeout = [
+            retry.map(remaining),
+            loss_deadline.map(remaining),
+            Some(remaining(log_cap_deadline)),
+        ]
             .into_iter()
             .flatten()
             .min()

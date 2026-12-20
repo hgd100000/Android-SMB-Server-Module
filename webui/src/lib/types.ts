@@ -42,6 +42,7 @@ export interface Status {
   passwordSet?: boolean;
   wsdEnabled?: boolean;
   wsdRunning?: boolean;
+  wsdInterfaces?: string[];
   wsdLockRunning?: boolean;
   netbiosEnabled?: boolean;
   netbiosRunning?: boolean;

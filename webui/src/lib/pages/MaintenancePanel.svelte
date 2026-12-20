@@ -16,6 +16,13 @@
   let diagnosticsOpen = false;
 
   $: busy = $action !== null || outputLoading !== null;
+  $: diagnosticsListenScope = $status?.bindInterfaces === '1'
+    ? $messages.listenTrusted
+    : $messages.listenAll;
+  $: diagnosticsInterfaces = ($status?.interfaceDetails ?? [])
+    .filter(item => item.included !== false)
+    .map(item => `${item.name} · ${item.address}`)
+    .join(' / ');
 
   async function showOutput(kind: OutputKind) {
     if (outputLoading) return;
@@ -149,7 +156,7 @@
     role="presentation"
     onclick={(event) => { if (event.target === event.currentTarget) diagnosticsOpen = false; }}
   >
-    <div class="dialog" role="dialog" aria-modal="true" aria-label={$messages.diagnostics}>
+    <div class="dialog dialog-scroll" role="dialog" aria-modal="true" aria-label={$messages.diagnostics}>
       <h3 class="dialog-title">{$messages.diagnostics}</h3>
       <div class="diagnostics-list">
         <div class="row">
@@ -169,8 +176,24 @@
           <span class="row-value mono">{$status?.minProtocol || '-'} – {$status?.maxProtocol || '-'}</span>
         </div>
         <div class="row">
+          <div class="row-copy"><span class="row-title">{$messages.listenScope}</span></div>
+          <span class="row-value">{diagnosticsListenScope}</span>
+        </div>
+        <div class="row">
+          <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
+          <span class="row-value mono">{diagnosticsInterfaces || '-'}</span>
+        </div>
+        <div class="row">
+          <div class="row-copy"><span class="row-title">{$messages.networkWatchLabel}</span></div>
+          <span class="row-value mono">{$status?.networkWatchMode || '-'}</span>
+        </div>
+        <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.wsdLabel}</span></div>
           <span class="row-value">{$status?.wsdRunning ? $messages.running : $messages.stopped}</span>
+        </div>
+        <div class="row">
+          <div class="row-copy"><span class="row-title">{$messages.wsdInterfacesLabel}</span></div>
+          <span class="row-value mono">{$status?.wsdInterfaces?.length ? $status.wsdInterfaces.join(' ') : '-'}</span>
         </div>
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.netbiosLabel}</span></div>

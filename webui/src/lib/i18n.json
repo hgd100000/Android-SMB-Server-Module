@@ -233,7 +233,9 @@
     "interfaceHelpCustom": "自訂模式只開放勾選的可信任區域網路介面。選擇所有網路介面會同時開放 VPN、行動網路、TUN 等，請確認這些網路可信。",
     "deviceNameAccess": "裝置名稱存取",
     "ipAccess": "IP 位址",
-    "refreshInterfaceList": "重新整理介面清單"
+    "refreshInterfaceList": "重新整理介面清單",
+    "networkWatchLabel": "網路變化監測",
+    "wsdInterfacesLabel": "WSD 介面"
   },
   "zh-Hans": {
     "detecting": "检测中...",
@@ -469,7 +471,9 @@
     "interfaceHelpCustom": "自定义模式只开放勾选的可信局域网接口。选择所有网络接口会同时开放 VPN、移动数据、TUN 等，请确认这些网络可信。",
     "deviceNameAccess": "设备名访问",
     "ipAccess": "IP 地址",
-    "refreshInterfaceList": "刷新接口列表"
+    "refreshInterfaceList": "刷新接口列表",
+    "networkWatchLabel": "网络变化监测",
+    "wsdInterfacesLabel": "WSD 接口"
   },
   "en": {
     "detecting": "Checking...",
@@ -705,6 +709,8 @@
     "interfaceHelpCustom": "Custom mode opens only the selected trusted LAN interfaces. Choosing all interfaces also opens VPN, mobile data, TUN, and others; make sure those networks are trusted.",
     "deviceNameAccess": "Device name access",
     "ipAccess": "IP addresses",
-    "refreshInterfaceList": "Refresh interface list"
+    "refreshInterfaceList": "Refresh interface list",
+    "networkWatchLabel": "Network change monitor",
+    "wsdInterfacesLabel": "WSD interfaces"
   }
 }
