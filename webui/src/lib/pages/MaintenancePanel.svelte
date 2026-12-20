@@ -21,8 +21,7 @@
     : $messages.listenAll;
   $: diagnosticsInterfaces = ($status?.interfaceDetails ?? [])
     .filter(item => item.included !== false)
-    .map(item => `${item.name} · ${item.address}`)
-    .join(' / ');
+    .map(item => `${item.name} · ${item.address}`);
   $: diagnosticsNetworkWatch = $status?.networkWatchMode === 'rust-rtnetlink-inotify-pidfd'
     ? 'rtnetlink + inotify + pidfd'
     : ($status?.networkWatchMode || '-');
@@ -184,7 +183,15 @@
         </div>
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
-          <span class="row-value mono">{diagnosticsInterfaces || '-'}</span>
+          <span class="row-value mono diagnostics-interface-list">
+            {#if diagnosticsInterfaces.length}
+              {#each diagnosticsInterfaces as line (line)}
+                <span class="diagnostics-interface-line">{line}</span>
+              {/each}
+            {:else}
+              <span>-</span>
+            {/if}
+          </span>
         </div>
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.networkWatchLabel}</span></div>

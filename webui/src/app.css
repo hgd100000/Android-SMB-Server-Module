@@ -1301,6 +1301,10 @@ a:focus-visible,
   min-width: 0;
 }
 
+.diagnostics-interface-line {
+  display: block;
+}
+
 .snackbar {
   position: fixed;
   left: 50%;
