@@ -11,6 +11,7 @@ mod storage;
 mod watch;
 use config::Config;
 use std::{
+    collections::BTreeSet,
     fs,
     io::Write,
     os::fd::AsRawFd,
@@ -259,7 +260,7 @@ impl App {
         }
     }
     fn start_wsd(&self, c: &Config) -> Result<()> {
-        if c["WSD_ENABLED"] != "1" || !self.wsd_pids()?.is_empty() {
+        if c["WSD_ENABLED"] != "1" {
             return Ok(());
         }
         let binary = self.bin("wsdd2");
@@ -267,9 +268,33 @@ impl App {
             return Err("缺少 bin/wsdd2".into());
         }
         let network = os::network()?;
-        let (iface, _) = network
-            .first()
-            .ok_or("没有可绑定的可信任局域网")?;
+        if network.is_empty() {
+            return Err("没有可绑定的可信任局域网".into());
+        }
+        let wanted: BTreeSet<String> = network.into_iter().map(|(iface, _)| iface).collect();
+        let running = self.wsd_pids()?;
+        let current: BTreeSet<String> = running
+            .iter()
+            .filter_map(|process| self.wsd_interface(process.pid))
+            .collect();
+        if !running.is_empty() && current == wanted {
+            return Ok(());
+        }
+        if !running.is_empty() {
+            os::terminate(&running)?;
+        }
+        for iface in wanted {
+            self.start_wsd_on(&binary, c, &iface)?;
+        }
+        Ok(())
+    }
+    fn wsd_interface(&self, pid: i32) -> Option<String> {
+        let args = os::cmdline_args(pid).ok()?;
+        args.windows(2)
+            .find(|pair| pair[0] == "-i")
+            .map(|pair| pair[1].clone())
+    }
+    fn start_wsd_on(&self, binary: &Path, c: &Config, iface: &str) -> Result<()> {
         let stdout = fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -297,7 +322,11 @@ impl App {
         }
         let deadline = Instant::now() + Duration::from_secs(2);
         loop {
-            if let Some(process) = self.wsd_pids()?.first() {
+            if let Some(process) = self
+                .wsd_pids()?
+                .into_iter()
+                .find(|process| self.wsd_interface(process.pid).as_deref() == Some(iface))
+            {
                 self.log(&format!(
                     "WSD 已启动 pid={} iface={iface}",
                     process.pid

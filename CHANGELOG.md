@@ -7,6 +7,7 @@
 - Rust 核心更新 libc 0.2.191、serde_json 1.0.157，并同步 vendor。
 - 构建脚本统一记录实际编译参数；Samba 构建新增 server-only 范围；wsdd2、smbwsdlock 启用 strip。
 - Samba 构建固定 `/data/adb/android-smb-server` 安装前缀并规范化编译器路径宏，六个服务器 ELF 已重新生成。
+- WSD 支持多个可信局域网接口；Wi‑Fi 与热点同时开启时，热点侧也能响应网络发现。
 - 模块版本调整为 `v1.4beta1`（`versionCode 69`）；Rust 管理核心保持 `1.0.0`。
 
 # v1.3（2026-12-19）

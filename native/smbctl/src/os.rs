@@ -195,6 +195,15 @@ pub fn processes(exes: &[PathBuf]) -> Result<Vec<Process>> {
     }
     Ok(out)
 }
+pub fn cmdline_args(pid: i32) -> Result<Vec<String>> {
+    let raw = fs::read(format!("/proc/{pid}/cmdline"))?;
+    Ok(raw
+        .split(|b| *b == 0)
+        .filter(|arg| !arg.is_empty())
+        .map(|arg| String::from_utf8_lossy(arg).into_owned())
+        .collect())
+}
+
 pub fn processes_cmdline(needle: &str) -> Result<Vec<Process>> {
     let mut out = vec![];
     for e in fs::read_dir("/proc")?.flatten() {
