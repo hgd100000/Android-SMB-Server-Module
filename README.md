@@ -2,7 +2,7 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.4`
+- 当前版本：`v1.4.1beta1`
 - versionCode：`70`
 - 模块名称：`Android SMB Server`
 - 模块 ID：`android-smb-server`
@@ -30,6 +30,11 @@
 ## 上游来源与署名
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
+
+## v1.4.1beta1（2026-12-20）主要改动
+
+- 修复 SMB 写入 Download 等非根目录子目录后，MediaProvider FUSE 视图仍缓存为 0 字节的问题：FUSE 属性刷新扩展到嵌套路径，并由目录监听器在文件关闭或移入后触发。
+- 测试版版本为 `v1.4.1beta1`（`versionCode 70`）；Rust 管理核心保持 `1.0.0`。
 
 ## v1.4（2026-12-20）主要改动
 

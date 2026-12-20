@@ -30,11 +30,11 @@ pub fn supported() -> bool {
     result == 0 && unsafe { stat.assume_init() }.f_type == FUSE_SUPER_MAGIC
 }
 
-/// Android's MediaProvider FUSE layer can cache a visible root-level file as
-/// size 0 when Samba writes directly to the lower f2fs directory. The cache is
-/// path-based: a lower rename to a fresh path makes the FUSE lookup correct,
-/// while renaming back through FUSE keeps that fresh attribute. Refresh only
-/// the root-level file after close; data I/O stays on the lower path.
+/// Android's MediaProvider FUSE layer can cache a visible file as size 0 when
+/// Samba writes directly to the lower f2fs directory. The cache is path-based:
+/// a lower rename to a fresh path makes the FUSE lookup correct, while renaming
+/// back through FUSE keeps that fresh attribute. Root-level files use this
+/// watcher; nested directories use `media_scan`'s existing directory watches.
 pub fn process(a: &App, fd: &OwnedFd) {
     let mut buf = [0u8; 16384];
     loop {
@@ -88,12 +88,23 @@ fn ev_mask(mask: u32, flag: u32) -> bool {
     mask & flag != 0
 }
 
+pub(crate) fn is_temp_name(name: &OsStr) -> bool {
+    name.as_bytes().starts_with(TEMP_PREFIX.as_bytes())
+}
+
 fn refresh(name: &OsStr, only_if_stale: bool) -> Result<bool> {
+    refresh_path(&Path::new(LOWER_ROOT).join(name), only_if_stale)
+}
+
+pub(crate) fn refresh_path(lower_final: &Path, only_if_stale: bool) -> Result<bool> {
     if !supported() {
         return Ok(false);
     }
-    let lower_final = Path::new(LOWER_ROOT).join(name);
-    let lower_meta = match fs::symlink_metadata(&lower_final) {
+    let relative = match lower_final.strip_prefix(LOWER_ROOT) {
+        Ok(relative) if !relative.as_os_str().is_empty() => relative,
+        _ => return Ok(false),
+    };
+    let lower_meta = match fs::symlink_metadata(lower_final) {
         Ok(meta) => meta,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.into()),
@@ -103,7 +114,7 @@ fn refresh(name: &OsStr, only_if_stale: bool) -> Result<bool> {
     }
 
     if only_if_stale {
-        let fuse_final = Path::new(FUSE_ROOT).join(name);
+        let fuse_final = Path::new(FUSE_ROOT).join(relative);
         match fs::symlink_metadata(&fuse_final) {
             Ok(meta) if meta.len() == lower_meta.len() && meta.is_file() => return Ok(false),
             _ => {}
@@ -112,14 +123,20 @@ fn refresh(name: &OsStr, only_if_stale: bool) -> Result<bool> {
 
     let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let temp_name = format!("{TEMP_PREFIX}{}-{sequence}", std::process::id());
-    let lower_temp = Path::new(LOWER_ROOT).join(&temp_name);
-    let fuse_temp = Path::new(FUSE_ROOT).join(&temp_name);
-    let fuse_final = Path::new(FUSE_ROOT).join(name);
+    let Some(lower_parent) = lower_final.parent() else {
+        return Ok(false);
+    };
+    let fuse_final = Path::new(FUSE_ROOT).join(relative);
+    let Some(fuse_parent) = fuse_final.parent() else {
+        return Ok(false);
+    };
+    let lower_temp = lower_parent.join(&temp_name);
+    let fuse_temp = fuse_parent.join(&temp_name);
 
     // Keep the final name present at all times. A lower hardlink provides a
     // second path to the same inode; replacing the final FUSE path with it
     // refreshes the cached attributes without a disappearing-file window.
-    fs::hard_link(&lower_final, &lower_temp)?;
+    fs::hard_link(lower_final, &lower_temp)?;
     let rename = fs::rename(&fuse_temp, &fuse_final);
     let _ = fs::remove_file(&lower_temp);
     rename?;

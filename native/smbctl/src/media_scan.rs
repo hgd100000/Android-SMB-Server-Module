@@ -243,6 +243,14 @@ fn read_events(
                 continue;
             }
             if event.mask & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0
+                && dir.as_path() != Path::new(LOWER_ROOT)
+                && !fuse_refresh::is_temp_name(name)
+            {
+                if let Err(error) = fuse_refresh::refresh_path(&full, true) {
+                    app.log(&format!("FUSE 刷新失败 {}：{error}", full.display()));
+                }
+            }
+            if event.mask & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0
                 && is_media(name)
             {
                 let target = if dir == Path::new(LOWER_ROOT) {
