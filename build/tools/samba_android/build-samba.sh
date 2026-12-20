@@ -172,8 +172,8 @@ if [ "$scope" != server ]; then
 
   SMBCLIENT_WIN=$(cygpath -w "$SMBCLIENT")
   export MSYS2_ARG_CONV_EXCL='*'
-  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" push "$SMBCLIENT_WIN" /data/local/tmp/smbclient-codex-test >/dev/null
-  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell chmod 755 /data/local/tmp/smbclient-codex-test
-  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell /data/local/tmp/smbclient-codex-test --version
-  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell rm -f /data/local/tmp/smbclient-codex-test
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" push "$SMBCLIENT_WIN" /data/local/tmp/smbclient-smoke-test >/dev/null
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell chmod 755 /data/local/tmp/smbclient-smoke-test
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell /data/local/tmp/smbclient-smoke-test --version
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell rm -f /data/local/tmp/smbclient-smoke-test
 fi

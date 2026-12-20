@@ -58,8 +58,8 @@ def main(args):
     results = [{'name': 'ELF64 AArch64; no PT_INTERP or DT_NEEDED', 'passed': True}]
     report = {'binary_sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data),
               'serial': args.serial, 'run_id': run_id, 'tests': results, 'success': False}
-    remote = '/data/local/tmp/codex-smb-static-' + run_id
-    remote_dir = '.codex_smb_static_' + run_id
+    remote = '/data/local/tmp/smb-static-test-' + run_id
+    remote_dir = '.smb_static_test_' + run_id
     transcript = (state / 'client.log').open('w', encoding='utf-8')
     server_proc = None
     reverse_port = None
@@ -117,9 +117,9 @@ def main(args):
             probe.bind(('127.0.0.1', 0))
             host_port = probe.getsockname()[1]
         password = secrets.token_urlsafe(24)
-        credentials.write_text(json.dumps({'username': 'codex_static', 'password': password, 'port': host_port}))
-        pc_auth.write_text('username = codex_static\npassword = '+password+'\ndomain = WORKGROUP\n')
-        pc_bad_auth.write_text('username = codex_static\npassword = incorrect-'+run_id+'\ndomain = WORKGROUP\n')
+        credentials.write_text(json.dumps({'username': 'smb_static', 'password': password, 'port': host_port}))
+        pc_auth.write_text('username = smb_static\npassword = '+password+'\ndomain = WORKGROUP\n')
+        pc_bad_auth.write_text('username = smb_static\npassword = incorrect-'+run_id+'\ndomain = WORKGROUP\n')
         for p in (pc_auth, pc_bad_auth):
             adb('push', str(p), remote+'/'+p.name)
             shell('chmod', '600', remote+'/'+p.name)
@@ -221,8 +221,8 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--serial', default='50f5b2d8')
-    parser.add_argument('--adb', default=r'C:\platform-tools\adb.exe')
+    parser.add_argument('--serial', default=os.environ.get('ANDROID_SERIAL'))
+    parser.add_argument('--adb', default=os.environ.get('DSH_ADB', 'adb'))
     parser.add_argument('--module-share', default='InternalStorage')
     parser.add_argument('--server', type=Path)
     parser.add_argument('--binary', type=Path)
@@ -230,4 +230,6 @@ if __name__ == '__main__':
     if args.server:
         serve(args.server)
     else:
+        if not args.serial:
+            parser.error('--serial or ANDROID_SERIAL is required')
         main(args)

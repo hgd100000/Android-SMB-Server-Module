@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn accepts_only_hostname_safe_names() {
-        for name in ["Neet-kebab", "ANDROIDSMB", "Phone-2"] {
+        for name in ["AndroidSMB-Test", "ANDROIDSMB", "Phone-2"] {
             assert!(is_valid_hostname(name), "{name}");
         }
         for name in ["", "我的手机", "Phone 2", "-Phone", "Phone-", "a_b"] {
@@ -249,9 +249,9 @@ mod tests {
         let c = config::parse("DEVICE_NAME_SYNC=1\n").unwrap();
         assert!(!should_attempt(&c));
         let c =
-            config::parse("DEVICE_NAME_SYNC=1\nNETBIOS_NAME=Neet-kebab\n").unwrap();
+            config::parse("DEVICE_NAME_SYNC=1\nNETBIOS_NAME=AndroidSMB-Test\n").unwrap();
         assert!(should_attempt(&c));
-        let c = config::parse("NETBIOS_NAME=Neet-kebab\n").unwrap();
+        let c = config::parse("NETBIOS_NAME=AndroidSMB-Test\n").unwrap();
         assert!(!should_attempt(&c));
         let c =
             config::parse("DEVICE_NAME_SYNC=1\nNETBIOS_NAME=androidsmb\n").unwrap();
