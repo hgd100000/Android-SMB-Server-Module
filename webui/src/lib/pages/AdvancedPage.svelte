@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
   import RefreshButton from '../components/RefreshButton.svelte';
+  import InterfaceList from '../components/InterfaceList.svelte';
   import { messages } from '../i18n';
   import { friendlyError } from '../utils';
   import { refreshStatus, status } from '../stores/status';
@@ -42,6 +43,10 @@
         address: item.address.split('/')[0],
       }))
     : parseTrustedInterfaces($status?.trustedLanInterfaces);
+  $: networkEntries = trustedInterfaces.map(iface => ({
+    name: iface.name,
+    detail: iface.cidr,
+  }));
   $: extraTokens = splitTokens(current?.EXTRA_INTERFACES ?? '');
   $: listeningAddresses = formatAddresses($status?.interfaces);
   $: hasSelectedInterface = trustedInterfaces.some(item => interfaceSelected(item.name, item.cidr, item.address, extraTokens));
@@ -361,13 +366,8 @@
             <span class="summary-label">{$messages.currentNetwork}</span>
           </div>
           {#if trustedInterfaces.length}
-            <div class="interface-list">
-              {#each trustedInterfaces as iface (iface.name + ' ' + iface.cidr)}
-                <span class="interface-entry">
-                  <span class="interface-name">{iface.name}</span>
-                  <span class="mono">{iface.cidr}</span>
-                </span>
-              {/each}
+            <div class="interface-list-wrap">
+              <InterfaceList entries={networkEntries} align="start" />
             </div>
           {:else}
             <span class="field-hint">{$messages.currentNetworkEmpty}</span>
@@ -553,18 +553,8 @@
     font-size: 13px;
   }
 
-  .interface-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+  .interface-list-wrap {
     margin-top: 4px;
-  }
-
-  .interface-entry {
-    display: inline-flex;
-    gap: 6px;
-    align-items: baseline;
-    font-size: 13px;
   }
 
   .summary-row {

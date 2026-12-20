@@ -7,6 +7,7 @@
   import { notify } from '../snackbar';
   import VisibilityToggle from '../components/VisibilityToggle.svelte';
   import RefreshButton from '../components/RefreshButton.svelte';
+  import InterfaceList from '../components/InterfaceList.svelte';
   import { activeTab } from '../stores/ui';
   import type { ShareStatus, Status } from '../types';
 
@@ -28,9 +29,10 @@
     ?? shareList.filter(share => share.enabled !== '0').length;
   $: shareCount = current?.shareCount ?? shareList.length;
   $: interfaceItems = (current?.interfaceDetails ?? []).filter(item => item.included !== false);
-  $: interfaceText = interfaceItems
-    .map(item => `${item.name} · ${privacyVisible ? item.address : maskIps(item.address)}`)
-    .join(' / ');
+  $: interfaceEntries = interfaceItems.map(item => ({
+    name: item.name,
+    detail: privacyVisible ? item.address : maskIps(item.address),
+  }));
   $: authText = current
     ? (current.authMode === 'user' ? $messages.authUserValue : $messages.authGuest)
     : '';
@@ -255,15 +257,15 @@
           <div class="row-copy"><span class="row-title">{$messages.listenScope}</span></div>
           <span class="row-value">{listenScopeText}</span>
         </div>
-        <div class="row">
+        <div class="row interface-status-row">
           <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
-          <span class="row-value">
-            {#if interfaceText}
-              {interfaceText}
+          <div class="row-value interface-status-value">
+            {#if interfaceEntries.length}
+              <InterfaceList entries={interfaceEntries} align="end" />
             {:else}
               <span class="field-hint">{$messages.currentNetworkEmpty}</span>
             {/if}
-          </span>
+          </div>
         </div>
       </section>
     </div>
@@ -341,6 +343,24 @@
 {/if}
 
 <style>
+  .interface-status-row {
+    align-items: flex-start;
+  }
+
+  .interface-status-row .row-copy {
+    flex: 0 0 auto;
+  }
+
+  .interface-status-row .row-title {
+    white-space: nowrap;
+  }
+
+  .interface-status-value {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: right;
+  }
+
   .copy-option-group-title {
     margin: 8px 0 0;
     color: var(--on-surface-2);
