@@ -1,6 +1,6 @@
 id=android-smb-server
 name=Android SMB Server
-version=v1.4beta6
+version=v1.4beta7
 versionCode=69
 author=Neet
 minMagisk=26402

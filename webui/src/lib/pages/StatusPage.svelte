@@ -278,62 +278,66 @@
     role="presentation"
     onclick={(event) => { if (event.target === event.currentTarget) copyTarget = null; }}
   >
-    <div class="dialog dialog-scroll" role="dialog" aria-modal="true" aria-label={$messages.copyAddress}>
-      <h3 class="dialog-title">{$messages.copyAddress}</h3>
-      <p class="field-hint" style="margin: -4px 0 10px;">{$messages.shareLabel}: {copyTarget.name}</p>
-      <div class="copy-options">
-        {#if copyTarget.deviceSmb}
-          <div class="copy-option-group-title">{$messages.deviceNameAccess}</div>
-          <div class="copy-option">
-            <div class="copy-option-copy">
-              <span class="field-label">{$messages.smbAddress}</span>
-              <div class="copy-option-value mono">{copyTarget.deviceSmb}</div>
-            </div>
-            <button
-              class="btn btn-small btn-tonal"
-              onclick={() => copyValue(copyTarget?.deviceSmb ?? '')}
-            >{$messages.copy}</button>
-          </div>
-          {#if copyTarget.deviceWindows}
+    <div class="dialog copy-dialog" role="dialog" aria-modal="true" aria-label={$messages.copyAddress}>
+      <div class="copy-dialog-head">
+        <h3 class="dialog-title">{$messages.copyAddress}</h3>
+        <p class="field-hint" style="margin: -4px 0 10px;">{$messages.shareLabel}: {copyTarget.name}</p>
+      </div>
+      <div class="copy-dialog-body">
+        <div class="copy-options">
+          {#if copyTarget.deviceSmb}
+            <div class="copy-option-group-title">{$messages.deviceNameAccess}</div>
             <div class="copy-option">
               <div class="copy-option-copy">
-                <span class="field-label">{$messages.windowsPath}</span>
-                <div class="copy-option-value mono">{copyTarget.deviceWindows}</div>
+                <span class="field-label">{$messages.smbAddress}</span>
+                <div class="copy-option-value mono">{copyTarget.deviceSmb}</div>
               </div>
               <button
                 class="btn btn-small btn-tonal"
-                onclick={() => copyValue(copyTarget?.deviceWindows ?? '')}
+                onclick={() => copyValue(copyTarget?.deviceSmb ?? '')}
               >{$messages.copy}</button>
             </div>
+            {#if copyTarget.deviceWindows}
+              <div class="copy-option">
+                <div class="copy-option-copy">
+                  <span class="field-label">{$messages.windowsPath}</span>
+                  <div class="copy-option-value mono">{copyTarget.deviceWindows}</div>
+                </div>
+                <button
+                  class="btn btn-small btn-tonal"
+                  onclick={() => copyValue(copyTarget?.deviceWindows ?? '')}
+                >{$messages.copy}</button>
+              </div>
+            {/if}
           {/if}
-        {/if}
-        <div class="copy-option-group-title">{$messages.ipAccess}</div>
-        {#each copyTarget.smb as address}
-          <div class="copy-option">
-            <div class="copy-option-copy">
-              <span class="field-label">{$messages.smbAddress}</span>
-              <div class="copy-option-value mono">{address}</div>
+          <div class="copy-option-group-title">{$messages.ipAccess}</div>
+          {#each copyTarget.smb as address}
+            <div class="copy-option">
+              <div class="copy-option-copy">
+                <span class="field-label">{$messages.smbAddress}</span>
+                <div class="copy-option-value mono">{address}</div>
+              </div>
+              <button
+                class="btn btn-small btn-tonal"
+                onclick={() => copyValue(address)}
+              >{$messages.copy}</button>
             </div>
-            <button
-              class="btn btn-small btn-tonal"
-              onclick={() => copyValue(address)}
-            >{$messages.copy}</button>
-          </div>
-        {/each}
-        {#each copyTarget.windows as path}
-          <div class="copy-option">
-            <div class="copy-option-copy">
-              <span class="field-label">{$messages.windowsPath}</span>
-              <div class="copy-option-value mono">{path}</div>
+          {/each}
+          {#each copyTarget.windows as path}
+            <div class="copy-option">
+              <div class="copy-option-copy">
+                <span class="field-label">{$messages.windowsPath}</span>
+                <div class="copy-option-value mono">{path}</div>
+              </div>
+              <button
+                class="btn btn-small btn-tonal"
+                onclick={() => copyValue(path)}
+              >{$messages.copy}</button>
             </div>
-            <button
-              class="btn btn-small btn-tonal"
-              onclick={() => copyValue(path)}
-            >{$messages.copy}</button>
-          </div>
-        {/each}
+          {/each}
+        </div>
       </div>
-      <div class="dialog-actions">
+      <div class="dialog-actions copy-dialog-actions">
         <button class="btn btn-small btn-tonal" onclick={() => { copyTarget = null; }}>
           {$messages.close}
         </button>
@@ -343,6 +347,35 @@
 {/if}
 
 <style>
+  .copy-dialog {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 40px);
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .copy-dialog-head {
+    flex: 0 0 auto;
+    padding: 18px 18px 4px;
+  }
+
+  .copy-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 18px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .copy-dialog-actions {
+    flex: 0 0 auto;
+    padding: 12px 18px 18px;
+    border-top: 1px solid var(--outline-soft);
+    background: var(--surface);
+  }
+
   .interface-status-row {
     align-items: flex-start;
   }
