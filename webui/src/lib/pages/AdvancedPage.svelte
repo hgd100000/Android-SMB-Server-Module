@@ -345,12 +345,6 @@
                 <span class="field-hint">{$messages.extraInterfacesShortHint}</span>
               </label>
             </details>
-            <button
-              type="button"
-              class="btn btn-small btn-text interface-picker-refresh"
-              disabled={refreshingInterfaces}
-              onclick={refreshInterfaceData}
-            >{$messages.refreshInterfaces}</button>
           </div>
         {/if}
 

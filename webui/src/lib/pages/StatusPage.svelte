@@ -245,27 +245,27 @@
           <span class="row-value">{listenScopeText}</span>
         </div>
         <div class="row interface-status-row">
-          <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
-          <span class="row-value inline-value">
-            {#if interfaceItems.length}
-              <span class="interface-status-list">
-                {#each interfaceItems as item (item.name + ' ' + item.address)}
-                  <span class="interface-status-item">
-                    <span class="interface-status-name">{item.name}</span>
-                    <span class="mono">{privacyVisible ? item.address : maskIps(item.address)}</span>
-                  </span>
-                {/each}
-              </span>
-            {:else}
-              <span class="mono">{$status.interfaces ? (privacyVisible ? $status.interfaces : maskIps($status.interfaces)) : '-'}</span>
-            {/if}
+          <div class="interface-status-header">
+            <span class="row-title">{$messages.interfaceList}</span>
             <button
               type="button"
-              class="btn btn-small btn-text"
+              class="btn btn-small btn-tonal"
               disabled={refreshingInterfaces}
               onclick={refreshInterfaceList}
             >{$messages.refreshInterfaces}</button>
-          </span>
+          </div>
+          <div class="interface-status-list">
+            {#if interfaceItems.length}
+              {#each interfaceItems as item (item.name + ' ' + item.address)}
+                <span class="interface-status-item">
+                  <span class="interface-status-name">{item.name}</span>
+                  <span class="mono">{privacyVisible ? item.address : maskIps(item.address)}</span>
+                </span>
+              {/each}
+            {:else}
+              <span class="mono">{$status.interfaces ? (privacyVisible ? $status.interfaces : maskIps($status.interfaces)) : '-'}</span>
+            {/if}
+          </div>
         </div>
       </section>
     </div>
@@ -344,23 +344,33 @@
 
 <style>
   .interface-status-row {
-    align-items: flex-start;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .interface-status-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
 
   .interface-status-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 10px;
-    justify-content: flex-end;
+    gap: 6px;
+    justify-content: flex-start;
   }
 
   .interface-status-item {
     display: inline-flex;
     align-items: baseline;
     gap: 6px;
-    padding: 3px 8px;
+    padding: 4px 8px;
     border-radius: 999px;
-    background: var(--surface-2);
+    background: var(--surface);
+    border: 1px solid var(--outline-soft);
     font-size: 13px;
   }
 
