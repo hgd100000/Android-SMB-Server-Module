@@ -2,7 +2,7 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.3`
+- 当前版本：`v1.4beta1`
 - versionCode：`69`
 - 模块名称：`Android SMB Server`
 - 模块 ID：`android-smb-server`
@@ -30,6 +30,17 @@
 ## 上游来源与署名
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
+
+## v1.4beta1（2026-12-20）主要改动
+
+- 接口绑定改为“仅局域网（推荐）”“所有网络接口”“自定义接口”三种模式。
+- 仅局域网自动跟随当前可信局域网；自定义接口按设备当前局域网接口勾选，手动接口列表收起到高级项。
+- 高级页显示当前可信局域网接口和实际监听地址，并支持刷新接口状态。
+- WebUI 更新 Svelte 5.62.0 并重新构建。
+- Rust 核心更新 libc 0.2.191、serde_json 1.0.157 并同步 vendor。
+- 构建脚本统一记录实际编译参数，新增 Samba server-only 构建范围，wsdd2/smbwsdlock 启用 strip。
+- Samba 构建固定 `/data/adb/android-smb-server` 安装前缀并规范化编译器路径宏，六个服务器 ELF 已重新生成。
+- 模块版本调整为 `v1.4beta1`（`versionCode 69`）；Rust 管理核心保持 `1.0.0`。
 
 ## v1.3（2026-12-19）主要改动
 

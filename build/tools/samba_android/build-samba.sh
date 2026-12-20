@@ -24,16 +24,24 @@ export STRIP="bash $SAMBA_REPO/tools/samba_android/llvm-tool-wrapper.sh strip"
 export CFLAGS='-O2 -fPIE'
 export LDFLAGS='-pie'
 profile=${SAMBA_BUILD_PROFILE:-standard}
+scope=${SAMBA_BUILD_SCOPE:-all}
 targets=client/smbclient,smbd/smbd,nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg,compile_et,asn1_compile
 server_targets='smbd/smbd rpc_server/samba-dcerpcd rpc_server/rpcd_classic rpc_server/rpcd_lsad rpc_server/rpcd_winreg'
 if [ "$profile" = size ]; then
   export CFLAGS='-Os -fPIE -ffunction-sections -fdata-sections -flto=thin'
   export LDFLAGS='-pie -flto=thin'
 fi
-if [ "${SAMBA_BUILD_SCOPE:-all}" = client ]; then
+privacy_flags="-ffile-prefix-map=$SAMBA_BUILD_ROOT=/samba -ffile-prefix-map=$SAMBA_REPO=/samba-build -ffile-prefix-map=$SAMBA_PREFIX=/samba-deps"
+export CFLAGS="$CFLAGS $privacy_flags"
+if [ "$scope" = client ]; then
   targets=client/smbclient,compile_et,asn1_compile
   server_targets=''
+elif [ "$scope" = server ]; then
+  targets='smbd/smbd,nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg,compile_et,asn1_compile'
 fi
+mkdir -p "$SAMBA_OUT"
+printf '%s\n' "$CFLAGS" > "$SAMBA_OUT/samba-cflags.txt"
+printf '%s\n' "$LDFLAGS" > "$SAMBA_OUT/samba-ldflags.txt"
 export PKG_CONFIG="bash $SAMBA_REPO/tools/samba_android/pkg-config-static.sh"
 export PKG_CONFIG_PATH="$SAMBA_PREFIX/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$SAMBA_PREFIX/lib/pkgconfig"
@@ -78,6 +86,7 @@ if [ ! -f bin/.android-samba-server-configured ]; then
     --hostcc="bash $SAMBA_REPO/tools/samba_android/hostcc-wrapper.sh" \
     --cross-execute="bash $SAMBA_REPO/tools/samba_android/adb-runner.sh $SAMBA_ADB $SAMBA_DEVICE" \
     --cross-answers="$SAMBA_ANSWERS" \
+    --prefix=/data/adb/android-smb-server \
     --without-ad-dc --without-ads --without-ldap --without-winbind \
     --without-ldb-lmdb \
     --without-acl-support --without-cluster-support --without-pam \
@@ -89,6 +98,11 @@ if [ ! -f bin/.android-samba-server-configured ]; then
     --bundled-libraries=ALL --with-static-modules=ALL \
     --nonshared-binary=client/smbclient,smbd/smbd,nmbd,samba-dcerpcd,rpcd_classic,rpcd_lsad,rpcd_winreg
   touch bin/.android-samba-server-configured
+fi
+
+# Keep the generated SRCDIR literal stable across build hosts.
+if [ -f bin/default/include/config.h ]; then
+  sed -i 's|^#define SRCDIR ".*"|#define SRCDIR "/samba"|' bin/default/include/config.h
 fi
 
 # Repair cached host outputs produced before the wrapper normalized .exe names.
@@ -105,16 +119,18 @@ for generator in compile_et asn1_compile; do
   fi
 done
 python3 ./buildtools/bin/waf build --targets="$targets" -j"$(nproc)"
-python3 ./buildtools/bin/waf install --destdir="$SAMBA_CACHE/stage" --targets=client/smbclient
+if [ "$scope" != server ]; then
+  python3 ./buildtools/bin/waf install --destdir="$SAMBA_CACHE/stage" --targets=client/smbclient
 
-SMBCLIENT=bin/default/source3/client/smbclient
-test -f "$SMBCLIENT"
-"$ANDROID_STRIP" --strip-unneeded "$SMBCLIENT"
-elf_program_headers=$("$NDK_BIN/llvm-readelf.exe" -l "$SMBCLIENT")
-elf_dynamic=$("$NDK_BIN/llvm-readelf.exe" -d "$SMBCLIENT")
-if printf '%s\n%s\n' "$elf_program_headers" "$elf_dynamic" | grep -Eq 'INTERP|NEEDED'; then
-  echo 'ERROR: smbclient is not fully static; refusing to publish.' >&2
-  exit 1
+  SMBCLIENT=bin/default/source3/client/smbclient
+  test -f "$SMBCLIENT"
+  "$ANDROID_STRIP" --strip-unneeded "$SMBCLIENT"
+  elf_program_headers=$("$NDK_BIN/llvm-readelf.exe" -l "$SMBCLIENT")
+  elf_dynamic=$("$NDK_BIN/llvm-readelf.exe" -d "$SMBCLIENT")
+  if printf '%s\n%s\n' "$elf_program_headers" "$elf_dynamic" | grep -Eq 'INTERP|NEEDED'; then
+    echo 'ERROR: smbclient is not fully static; refusing to publish.' >&2
+    exit 1
+  fi
 fi
 mkdir -p "$SAMBA_OUT"
 for target in $server_targets; do
@@ -130,28 +146,34 @@ for target in $server_targets; do
 done
 # Samba declares the Waf target as 'nmbd', but its ELF is written under
 # source3/nmbd/nmbd. Copy it using the actual output path.
-binary="bin/default/source3/nmbd/nmbd"
-test -f "$binary"
-"$ANDROID_STRIP" --strip-unneeded "$binary"
-if "$NDK_BIN/llvm-readelf.exe" -l -d "$binary" | grep -Eq 'INTERP|NEEDED'; then
-  echo "ERROR: nmbd is not fully static" >&2
-  exit 1
+if [ -n "$server_targets" ]; then
+  binary="bin/default/source3/nmbd/nmbd"
+  test -f "$binary"
+  "$ANDROID_STRIP" --strip-unneeded "$binary"
+  if "$NDK_BIN/llvm-readelf.exe" -l -d "$binary" | grep -Eq 'INTERP|NEEDED'; then
+    echo "ERROR: nmbd is not fully static" >&2
+    exit 1
+  fi
+  cp "$binary" "$SAMBA_OUT/nmbd"
+  "$NDK_BIN/llvm-readelf.exe" -h -l -d -n "$binary" > "$SAMBA_OUT/nmbd-elf-static-check.txt"
 fi
-cp "$binary" "$SAMBA_OUT/nmbd"
-"$NDK_BIN/llvm-readelf.exe" -h -l -d -n "$binary" > "$SAMBA_OUT/nmbd-elf-static-check.txt"
-cp "$SMBCLIENT" "$SAMBA_OUT/smbclient"
+if [ "$scope" != server ]; then
+  cp "$SMBCLIENT" "$SAMBA_OUT/smbclient"
+fi
 cp COPYING "$SAMBA_OUT/COPYING.txt"
 cp "$SAMBA_ANSWERS" "$SAMBA_OUT/cross-answers.txt"
 printf '%s\n' "$SAMBA_VERSION" > "$SAMBA_OUT/source-version.txt"
-file "$SAMBA_OUT/smbclient"
-"$NDK_BIN/llvm-readelf.exe" -h "$SMBCLIENT" | grep -E 'Class:|Machine:'
-printf '%s\n' 'Verified: no PT_INTERP and no DT_NEEDED (fully static).'
-printf '%s\n%s\n' "$elf_program_headers" "$elf_dynamic" > "$SAMBA_OUT/elf-static-check.txt"
-"$NDK_BIN/llvm-readelf.exe" -n "$SMBCLIENT" >> "$SAMBA_OUT/elf-static-check.txt"
+if [ "$scope" != server ]; then
+  file "$SAMBA_OUT/smbclient"
+  "$NDK_BIN/llvm-readelf.exe" -h "$SMBCLIENT" | grep -E 'Class:|Machine:'
+  printf '%s\n' 'Verified: no PT_INTERP and no DT_NEEDED (fully static).'
+  printf '%s\n%s\n' "$elf_program_headers" "$elf_dynamic" > "$SAMBA_OUT/elf-static-check.txt"
+  "$NDK_BIN/llvm-readelf.exe" -n "$SMBCLIENT" >> "$SAMBA_OUT/elf-static-check.txt"
 
-SMBCLIENT_WIN=$(cygpath -w "$SMBCLIENT")
-export MSYS2_ARG_CONV_EXCL='*'
-MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" push "$SMBCLIENT_WIN" /data/local/tmp/smbclient-codex-test >/dev/null
-MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell chmod 755 /data/local/tmp/smbclient-codex-test
-MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell /data/local/tmp/smbclient-codex-test --version
-MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell rm -f /data/local/tmp/smbclient-codex-test
+  SMBCLIENT_WIN=$(cygpath -w "$SMBCLIENT")
+  export MSYS2_ARG_CONV_EXCL='*'
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" push "$SMBCLIENT_WIN" /data/local/tmp/smbclient-codex-test >/dev/null
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell chmod 755 /data/local/tmp/smbclient-codex-test
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell /data/local/tmp/smbclient-codex-test --version
+  MSYS_NO_PATHCONV=1 "$SAMBA_ADB" -s "$SAMBA_DEVICE" shell rm -f /data/local/tmp/smbclient-codex-test
+fi

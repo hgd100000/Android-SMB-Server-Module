@@ -121,6 +121,14 @@ export function setFieldAndQueue(key: string, value: string, delay = 500) {
   queueField(key, delay);
 }
 
+export function setFieldsAndQueue(values: Record<string, string>, delay = 500) {
+  const current = get(config);
+  if (!current) return;
+  config.set({ ...current, ...values });
+  for (const key of Object.keys(values)) pendingKeys.add(key);
+  scheduleApply(delay);
+}
+
 export function updateShare(index: number, patch: Partial<ShareEditor>) {
   shares.update(list => list.map((share, i) => (i === index ? { ...share, ...patch } : share)));
 }

@@ -1,3 +1,14 @@
+# v1.4beta1（2026-12-20）
+
+- 接口绑定改为“仅局域网（推荐）”“所有网络接口”“自定义接口”三种模式。
+- 仅局域网自动跟随当前可信局域网；自定义接口按设备当前局域网接口勾选，手动接口列表收起到高级项。
+- 高级页显示当前可信局域网接口和实际监听地址，并支持刷新接口状态。
+- WebUI 更新 Svelte 5.62.0 并重新构建三语界面。
+- Rust 核心更新 libc 0.2.191、serde_json 1.0.157，并同步 vendor。
+- 构建脚本统一记录实际编译参数；Samba 构建新增 server-only 范围；wsdd2、smbwsdlock 启用 strip。
+- Samba 构建固定 `/data/adb/android-smb-server` 安装前缀并规范化编译器路径宏，六个服务器 ELF 已重新生成。
+- 模块版本调整为 `v1.4beta1`（`versionCode 69`）；Rust 管理核心保持 `1.0.0`。
+
 # v1.3（2026-12-19）
 
 **重要：模块 ID 已从 `smbdwebui` 改为 `android-smb-server`。新包会作为新模块安装，不会自动替换或卸载旧模块，旧数据目录 `/data/adb/smbdwebui` 也不会自动迁移。**

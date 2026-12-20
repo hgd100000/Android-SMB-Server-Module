@@ -2,7 +2,7 @@ param(
     [string]$DeviceSerial,
     [switch]$Clean,
     [ValidateSet('standard','size')][string]$BuildProfile = 'size',
-    [ValidateSet('all','client')][string]$BuildScope = 'all',
+    [ValidateSet('all','client','server')][string]$BuildScope = 'all',
     [string]$SambaVersion
 )
 
@@ -330,26 +330,26 @@ $Command = "set -e; $EnvPrefix; python3 '$CrtScriptPosix'; bash '$CryptoPosix'; 
 Invoke-Checked $MsysBash @('-lc',$Command)
 $BuildMetadata = @{ ndk = 'r30'; ndk_revision = '30.0.16248370'; android_api = 28; target = 'aarch64-linux-android28'; samba_version = $Version; build_profile = $BuildProfile; build_scope = $BuildScope }
 $BuildMetadata.android_ident = 'target-api28-ndkr30; private CRT note override; runtime unchanged'
-if ($BuildProfile -eq 'size') {
-    $BuildMetadata.samba_cflags = '-Os -fPIE -ffunction-sections -fdata-sections -flto=thin'
-    $BuildMetadata.crypto_cflags = '-O2 -fPIC'
-}
+$BuildMetadata.samba_cflags = (Get-Content -Raw -LiteralPath (Join-Path $OutDir 'samba-cflags.txt')).Trim()
+$BuildMetadata.samba_ldflags = (Get-Content -Raw -LiteralPath (Join-Path $OutDir 'samba-ldflags.txt')).Trim()
+$BuildMetadata.crypto_cflags = (Get-Content -Raw -LiteralPath (Join-Path $OutDir 'crypto-cflags.txt')).Trim()
+$BuildMetadata.crypto_ldflags = (Get-Content -Raw -LiteralPath (Join-Path $OutDir 'crypto-ldflags.txt')).Trim()
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'build-metadata.json'), ($BuildMetadata | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
-$BuiltHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutDir 'smbclient')).Hash.ToLowerInvariant()
-$BinaryNames = @('smbclient','smbd','nmbd','samba-dcerpcd','rpcd_classic','rpcd_lsad','rpcd_winreg')
-if ($BuildScope -eq 'client') { $BinaryNames = @('smbclient') }
+$ServerNames = @('smbd','nmbd','samba-dcerpcd','rpcd_classic','rpcd_lsad','rpcd_winreg')
+$BinaryNames = if ($BuildScope -eq 'client') { @('smbclient') } elseif ($BuildScope -eq 'server') { $ServerNames } else { @('smbclient') + $ServerNames }
+$BuiltHash = if ($BuildScope -eq 'server') { $null } else { (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutDir 'smbclient')).Hash.ToLowerInvariant() }
 $HashLines = foreach ($BinaryName in $BinaryNames) {
     $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutDir $BinaryName)).Hash.ToLowerInvariant()
     "$Hash  $BinaryName"
 }
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'SHA256SUMS.txt'), ($HashLines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
 $TestReport = Join-Path $OutDir 'functional-test-report.json'
-if (Test-Path -LiteralPath $TestReport) {
+if ($BuiltHash -and (Test-Path -LiteralPath $TestReport)) {
     $PreviousTest = Get-Content -Raw -LiteralPath $TestReport | ConvertFrom-Json
     if ($PreviousTest.binary_sha256 -ne $BuiltHash) { Remove-Item -LiteralPath $TestReport }
 }
 $ServerReport = Join-Path $OutDir 'server-functional-test-report.json'
-if ($BuildScope -eq 'all' -and (Test-Path -LiteralPath $ServerReport)) {
+if ($BuildScope -in @('all','server') -and (Test-Path -LiteralPath $ServerReport)) {
     $PreviousServerTest = Get-Content -Raw -LiteralPath $ServerReport | ConvertFrom-Json
     foreach ($Name in @('smbd','nmbd','samba-dcerpcd','rpcd_classic','rpcd_lsad','rpcd_winreg')) {
         $CurrentHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $OutDir $Name)).Hash.ToLowerInvariant()

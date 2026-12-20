@@ -85,7 +85,7 @@ Samba 交叉配置需要一台已通过 ADB 连接的 ARM64 设备；只用于�
 ./build/build.ps1 -SambaVersion 4.25.4 -BuildProfile size -BuildScope all -DeviceSerial <设备序列号>
 ```
 
-如果当前只连接了一台设备，可以省略 `-DeviceSerial`。`-BuildProfile size` 是当前发布配置；`-BuildScope all` 会构建服务器 ELF 和测试用 `smbclient`。如需清理 Samba 工作缓存后重建，可以加 `-Clean`。
+如果当前只连接了一台设备，可以省略 `-DeviceSerial`。`-BuildProfile size` 是当前发布配置；`-BuildScope all` 会构建服务器 ELF 和测试用 `smbclient`，`-BuildScope server` 只构建服务器 ELF。如需清理 Samba 工作缓存后重建，可以加 `-Clean`。
 
 模块只打包 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad` 和 `rpcd_winreg`；测试用 `smbclient` 不进入发布包。
 

@@ -40,9 +40,9 @@
 
 | Crate | 版本 | 许可证 |
 |---|---|---|
-| libc | 0.2.189 | MIT OR Apache-2.0 |
+| libc | 0.2.191 | MIT OR Apache-2.0 |
 | md4 | 0.10.2 | MIT OR Apache-2.0 |
-| serde_json | 1.0.151 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | block-buffer | 0.10.4 | MIT OR Apache-2.0 |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 |
 | digest | 0.10.7 | MIT OR Apache-2.0 |
@@ -76,7 +76,7 @@ WebUI 使用 Svelte 5，源码位于 `webui/`，构建产物写入 `webroot/`。
 
 | 组件 | 版本 | 许可证 | 分发方式 |
 |---|---|---|---|
-| Svelte | 5.61.1 | MIT | 客户端运行时随 `webroot/assets/*.js` 打包 |
+| Svelte | 5.62.0 | MIT | 客户端运行时随 `webroot/assets/*.js` 打包 |
 | clsx | 2.1.1 | MIT | 由 Svelte 运行时引入并打包 |
 | esm-env | 1.2.2 | MIT | 由 Svelte 运行时引入并打包 |
 

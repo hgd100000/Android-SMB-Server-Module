@@ -11,7 +11,7 @@ export ANDROID_SYSROOT="$SAMBA_NDK/toolchains/llvm/prebuilt/windows-x86_64/sysro
 export CC="bash $SAMBA_REPO/tools/samba_android/clang-wrapper.sh"
 export AR="bash $SAMBA_REPO/tools/samba_android/llvm-tool-wrapper.sh ar"
 export RANLIB="bash $SAMBA_REPO/tools/samba_android/llvm-tool-wrapper.sh ranlib"
-export CFLAGS='-O2 -fPIC'
+export CFLAGS="-O2 -fPIC -ffile-prefix-map=$SAMBA_DEPS_SOURCE=/samba-deps-src -ffile-prefix-map=$SAMBA_PREFIX=/samba-deps"
 export CPPFLAGS="-I$SAMBA_PREFIX/include"
 export LDFLAGS="-L$SAMBA_PREFIX/lib"
 export PKG_CONFIG_PATH="$SAMBA_PREFIX/lib/pkgconfig"
@@ -25,6 +25,9 @@ JOBS=${SAMBA_JOBS:-4}
 SRC="$SAMBA_DEPS_SOURCE"
 
 mkdir -p "$SAMBA_PREFIX"
+mkdir -p "$SAMBA_OUT"
+printf '%s\n' "$CFLAGS" > "$SAMBA_OUT/crypto-cflags.txt"
+printf '%s\n' "$LDFLAGS" > "$SAMBA_OUT/crypto-ldflags.txt"
 
 if [ ! -f "$SAMBA_PREFIX/lib/libgmp.a" ]; then
   cd "$SRC/gmp-6.3.0"
@@ -60,6 +63,7 @@ if [ ! -f "$SAMBA_PREFIX/lib/libgnutls.a" ]; then
       --disable-tools --disable-tests --disable-libdane \
       --disable-openssl-compatibility --without-p11-kit --without-tpm \
       --without-zlib --without-brotli --without-zstd \
+      --with-system-priority-file=/data/adb/android-smb-server/etc/gnutls/config \
       --with-included-libtasn1 --with-included-unistring
     touch .samba-configured
   fi
