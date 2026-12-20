@@ -232,7 +232,8 @@
     "interfaceHelpIntro": "僅局域網會自動使用目前 Wi‑Fi、USB 網路或乙太網路的位址；VPN、行動網路、TUN 等不會開放。",
     "interfaceHelpCustom": "自訂模式只開放勾選的可信任區域網路介面。選擇所有網路介面會同時開放 VPN、行動網路、TUN 等，請確認這些網路可信。",
     "deviceNameAccess": "裝置名稱存取",
-    "ipAccess": "IP 位址"
+    "ipAccess": "IP 位址",
+    "refreshInterfaceList": "重新整理介面清單"
   },
   "zh-Hans": {
     "detecting": "检测中...",
@@ -467,7 +468,8 @@
     "interfaceHelpIntro": "仅局域网会自动使用当前 Wi‑Fi、USB 网络或以太网的地址；VPN、移动数据、TUN 等不会开放。",
     "interfaceHelpCustom": "自定义模式只开放勾选的可信局域网接口。选择所有网络接口会同时开放 VPN、移动数据、TUN 等，请确认这些网络可信。",
     "deviceNameAccess": "设备名访问",
-    "ipAccess": "IP 地址"
+    "ipAccess": "IP 地址",
+    "refreshInterfaceList": "刷新接口列表"
   },
   "en": {
     "detecting": "Checking...",
@@ -702,6 +704,7 @@
     "interfaceHelpIntro": "LAN only automatically uses the addresses of the current Wi‑Fi, USB, or Ethernet network. VPN, mobile data, TUN, and others are not opened.",
     "interfaceHelpCustom": "Custom mode opens only the selected trusted LAN interfaces. Choosing all interfaces also opens VPN, mobile data, TUN, and others; make sure those networks are trusted.",
     "deviceNameAccess": "Device name access",
-    "ipAccess": "IP addresses"
+    "ipAccess": "IP addresses",
+    "refreshInterfaceList": "Refresh interface list"
   }
 }

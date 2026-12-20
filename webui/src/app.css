@@ -1198,6 +1198,13 @@ a:focus-visible,
   margin: 0;
 }
 
+.section-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;

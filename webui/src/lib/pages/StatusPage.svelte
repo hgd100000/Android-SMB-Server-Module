@@ -6,6 +6,7 @@
   import { copyText, friendlyError } from '../utils';
   import { notify } from '../snackbar';
   import VisibilityToggle from '../components/VisibilityToggle.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import { activeTab } from '../stores/ui';
   import type { ShareStatus, Status } from '../types';
 
@@ -185,12 +186,19 @@
       <section class="card full-span">
         <div class="section-heading-row">
           <h3 class="section-heading">{$messages.statusTitle}</h3>
-          <VisibilityToggle
-            visible={privacyVisible}
-            showLabel={$messages.showPrivacy}
-            hideLabel={$messages.hidePrivacy}
-            onchange={(value) => { privacyVisible = value; }}
-          />
+          <div class="section-heading-actions">
+            <RefreshButton
+              label={$messages.refreshInterfaceList}
+              busy={refreshingInterfaces}
+              onactivate={refreshInterfaceList}
+            />
+            <VisibilityToggle
+              visible={privacyVisible}
+              showLabel={$messages.showPrivacy}
+              hideLabel={$messages.hidePrivacy}
+              onchange={(value) => { privacyVisible = value; }}
+            />
+          </div>
         </div>
         <div class="row">
           <div class="row-copy"><span class="row-title">{$messages.shareLabel}</span></div>
@@ -245,15 +253,7 @@
           <span class="row-value">{listenScopeText}</span>
         </div>
         <div class="row interface-status-row">
-          <div class="interface-status-header">
-            <span class="row-title">{$messages.interfaceList}</span>
-            <button
-              type="button"
-              class="btn btn-small btn-tonal"
-              disabled={refreshingInterfaces}
-              onclick={refreshInterfaceList}
-            >{$messages.refreshInterfaces}</button>
-          </div>
+          <span class="row-title">{$messages.interfaceList}</span>
           <div class="interface-status-list">
             {#if interfaceItems.length}
               {#each interfaceItems as item (item.name + ' ' + item.address)}
@@ -263,7 +263,7 @@
                 </span>
               {/each}
             {:else}
-              <span class="mono">{$status.interfaces ? (privacyVisible ? $status.interfaces : maskIps($status.interfaces)) : '-'}</span>
+              <span class="field-hint">{$messages.currentNetworkEmpty}</span>
             {/if}
           </div>
         </div>
@@ -347,13 +347,6 @@
     align-items: stretch;
     flex-direction: column;
     gap: 10px;
-  }
-
-  .interface-status-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
   }
 
   .interface-status-list {

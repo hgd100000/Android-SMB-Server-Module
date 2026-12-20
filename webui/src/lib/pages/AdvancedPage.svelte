@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import { messages } from '../i18n';
   import { friendlyError } from '../utils';
   import { refreshStatus, status } from '../stores/status';
@@ -255,13 +256,20 @@
       <section class="card full-span">
         <div class="section-heading-row">
           <h3 class="section-heading">{$messages.networkInterfaces}</h3>
-          <button
-            type="button"
-            class="icon-btn"
-            aria-label={$messages.interfaceHelpButton}
-            title={$messages.interfaceHelpButton}
-            onclick={() => { helpOpen = true; }}
-          >?</button>
+          <div class="section-heading-actions">
+            <RefreshButton
+              label={$messages.refreshInterfaceList}
+              busy={refreshingInterfaces}
+              onactivate={refreshInterfaceData}
+            />
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label={$messages.interfaceHelpButton}
+              title={$messages.interfaceHelpButton}
+              onclick={() => { helpOpen = true; }}
+            >?</button>
+          </div>
         </div>
         <div class="field" style="margin-top: 4px; margin-bottom: 0;">
           <span class="field-label">{$messages.networkAccessQuestion}</span>
@@ -351,12 +359,6 @@
         <div class="network-summary">
           <div class="summary-header">
             <span class="summary-label">{$messages.currentNetwork}</span>
-            <button
-              type="button"
-              class="btn btn-small btn-tonal"
-              disabled={refreshingInterfaces}
-              onclick={refreshInterfaceData}
-            >{$messages.refreshInterfaces}</button>
           </div>
           {#if trustedInterfaces.length}
             <div class="interface-list">

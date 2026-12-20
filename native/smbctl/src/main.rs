@@ -655,12 +655,7 @@ impl App {
             .collect::<Vec<_>>()
             .join(" ");
         let effective_interfaces = os::interfaces(&c, &n);
-        let mut interface_details = vec![serde_json::json!({
-            "name": "lo",
-            "address": "127.0.0.1/8",
-            "kind": "loopback",
-            "included": true
-        })];
+        let mut interface_details = Vec::new();
         for (name, address) in &n {
             interface_details.push(serde_json::json!({
                 "name": name,
