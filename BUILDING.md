@@ -89,6 +89,16 @@ Samba 交叉配置需要一台已通过 ADB 连接的 ARM64 设备；只用于�
 
 模块只打包 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad` 和 `rpcd_winreg`；测试用 `smbclient` 不进入发布包。
 
+#### Samba 重建注意事项
+
+- 六个服务器 ELF 需要复制到 `bin/`；`smbclient` 不进入模块包
+- 可用 NDK 中的 `llvm-readelf.exe` 检查 ELF 是否残留 `PT_INTERP` / `DT_NEEDED`
+- MSYS2 基础包通过 `pacman` 准备；若 pacman 因 TLS 失败，可在 `pacman.conf` 使用 `curl` 作为 `XferCommand`，编辑后确认文件无 BOM
+- GPG 有可能在成功时也写 stderr；PowerShell 5.1 下应检查退出码，不要把所有 stderr 当成失败
+- 修改 `--nonshared-binary` 等 Samba 构建参数后，需要清理旧的 Waf 配置缓存（例如旧缓存中的 `.android-samba-server-configured` 标记），否则可能沿用旧目标
+- `nmbd` 的 Waf 目标名是 `nmbd`，输出路径为 `source3\nmbd\nmbd`
+- `nmbd` 必须静态链接；`patch-samba.py` 白名单和 `nmbd: socket dir = $RUNTIME/nmbd` 配置需要保留
+
 ### 打包
 
 ```powershell
@@ -102,3 +112,7 @@ python scripts/package_module.py
 ```powershell
 python scripts/package_module.py --changelog-only
 ```
+
+### 源码清单
+
+`SOURCE_SHA256SUMS.txt` 记录 Git 已跟踪文件的 SHA256，用于核对源码完整性；生成时排除该清单自身。最终源码修改完成并暂存后重新生成并提交。不要通过删除文件来让检查通过。
