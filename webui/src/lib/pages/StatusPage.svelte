@@ -28,6 +28,9 @@
     ?? shareList.filter(share => share.enabled !== '0').length;
   $: shareCount = current?.shareCount ?? shareList.length;
   $: interfaceItems = (current?.interfaceDetails ?? []).filter(item => item.included !== false);
+  $: interfaceText = interfaceItems
+    .map(item => `${item.name} · ${privacyVisible ? item.address : maskIps(item.address)}`)
+    .join(' / ');
   $: authText = current
     ? (current.authMode === 'user' ? $messages.authUserValue : $messages.authGuest)
     : '';
@@ -187,16 +190,16 @@
         <div class="section-heading-row">
           <h3 class="section-heading">{$messages.statusTitle}</h3>
           <div class="section-heading-actions">
-            <RefreshButton
-              label={$messages.refreshInterfaceList}
-              busy={refreshingInterfaces}
-              onactivate={refreshInterfaceList}
-            />
             <VisibilityToggle
               visible={privacyVisible}
               showLabel={$messages.showPrivacy}
               hideLabel={$messages.hidePrivacy}
               onchange={(value) => { privacyVisible = value; }}
+            />
+            <RefreshButton
+              label={$messages.refreshInterfaceList}
+              busy={refreshingInterfaces}
+              onactivate={refreshInterfaceList}
             />
           </div>
         </div>
@@ -252,20 +255,15 @@
           <div class="row-copy"><span class="row-title">{$messages.listenScope}</span></div>
           <span class="row-value">{listenScopeText}</span>
         </div>
-        <div class="row interface-status-row">
-          <span class="row-title">{$messages.interfaceList}</span>
-          <div class="interface-status-list">
-            {#if interfaceItems.length}
-              {#each interfaceItems as item (item.name + ' ' + item.address)}
-                <span class="interface-status-item">
-                  <span class="interface-status-name">{item.name}</span>
-                  <span class="mono">{privacyVisible ? item.address : maskIps(item.address)}</span>
-                </span>
-              {/each}
+        <div class="row">
+          <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
+          <span class="row-value">
+            {#if interfaceText}
+              {interfaceText}
             {:else}
               <span class="field-hint">{$messages.currentNetworkEmpty}</span>
             {/if}
-          </div>
+          </span>
         </div>
       </section>
     </div>
@@ -343,34 +341,6 @@
 {/if}
 
 <style>
-  .interface-status-row {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .interface-status-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    justify-content: flex-start;
-  }
-
-  .interface-status-item {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 8px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--outline-soft);
-    font-size: 13px;
-  }
-
-  .interface-status-name {
-    font-weight: 600;
-  }
-
   .copy-option-group-title {
     margin: 8px 0 0;
     color: var(--on-surface-2);

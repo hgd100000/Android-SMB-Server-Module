@@ -257,11 +257,6 @@
         <div class="section-heading-row">
           <h3 class="section-heading">{$messages.networkInterfaces}</h3>
           <div class="section-heading-actions">
-            <RefreshButton
-              label={$messages.refreshInterfaceList}
-              busy={refreshingInterfaces}
-              onactivate={refreshInterfaceData}
-            />
             <button
               type="button"
               class="icon-btn"
@@ -269,6 +264,11 @@
               title={$messages.interfaceHelpButton}
               onclick={() => { helpOpen = true; }}
             >?</button>
+            <RefreshButton
+              label={$messages.refreshInterfaceList}
+              busy={refreshingInterfaces}
+              onactivate={refreshInterfaceData}
+            />
           </div>
         </div>
         <div class="field" style="margin-top: 4px; margin-bottom: 0;">
@@ -363,7 +363,7 @@
           {#if trustedInterfaces.length}
             <div class="interface-list">
               {#each trustedInterfaces as iface (iface.name + ' ' + iface.cidr)}
-                <span class="interface-pill">
+                <span class="interface-entry">
                   <span class="interface-name">{iface.name}</span>
                   <span class="mono">{iface.cidr}</span>
                 </span>
@@ -560,14 +560,10 @@
     margin-top: 4px;
   }
 
-  .interface-pill {
+  .interface-entry {
     display: inline-flex;
     gap: 6px;
     align-items: baseline;
-    padding: 4px 8px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--outline-soft);
     font-size: 13px;
   }
 
