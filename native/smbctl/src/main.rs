@@ -11,7 +11,7 @@ mod storage;
 mod watch;
 use config::Config;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::Write,
     os::fd::AsRawFd,
@@ -273,18 +273,24 @@ impl App {
         }
         let wanted: BTreeSet<String> = network.into_iter().map(|(iface, _)| iface).collect();
         let running = self.wsd_pids()?;
-        let current: BTreeSet<String> = running
-            .iter()
-            .filter_map(|process| self.wsd_interface(process.pid))
-            .collect();
-        if !running.is_empty() && current == wanted {
+        let mut by_interface: BTreeMap<String, Vec<os::Process>> = BTreeMap::new();
+        for process in running {
+            if let Some(iface) = self.wsd_interface(process.pid) {
+                by_interface.entry(iface).or_default().push(process);
+            }
+        }
+        if by_interface.keys().cloned().collect::<BTreeSet<_>>() == wanted {
             return Ok(());
         }
-        if !running.is_empty() {
-            os::terminate(&running)?;
+        for (iface, processes) in &by_interface {
+            if !wanted.contains(iface) {
+                os::terminate(processes)?;
+            }
         }
-        for iface in wanted {
-            self.start_wsd_on(&binary, c, &iface)?;
+        for iface in &wanted {
+            if !by_interface.contains_key(iface) {
+                self.start_wsd_on(&binary, c, iface)?;
+            }
         }
         Ok(())
     }
@@ -648,6 +654,22 @@ impl App {
             .map(|(_, a)| a.split('/').next().unwrap_or(""))
             .collect::<Vec<_>>()
             .join(" ");
+        let effective_interfaces = os::interfaces(&c, &n);
+        let mut interface_details = vec![serde_json::json!({
+            "name": "lo",
+            "address": "127.0.0.1/8",
+            "kind": "loopback",
+            "included": true
+        })];
+        for (name, address) in &n {
+            interface_details.push(serde_json::json!({
+                "name": name,
+                "address": address,
+                "kind": os::interface_kind(name),
+                "included": c["BIND_INTERFACES"] != "1"
+                    || effective_interfaces.iter().any(|item| item == address)
+            }));
+        }
         Ok(serde_json::json!({
             "running": running,
             "processRunning": !ps.is_empty(),
@@ -673,7 +695,8 @@ impl App {
             "effectiveMaxProtocol": c["MAX_PROTOCOL"],
             "bindInterfaces": c["BIND_INTERFACES"],
             "port": c["PORT"],
-            "interfaces": os::interfaces(&c,&n).join(" "),
+            "interfaces": effective_interfaces.join(" "),
+            "interfaceDetails": interface_details,
             "trustedLanInterfaces": os::key(&n),
             "lanGuard": true,
             "networkWatchMode": "rust-rtnetlink-inotify-pidfd",

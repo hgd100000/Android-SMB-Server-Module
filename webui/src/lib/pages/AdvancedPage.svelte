@@ -32,7 +32,15 @@
       : current.INTERFACES_AUTO === '1'
         ? 'lan'
         : 'custom';
-  $: trustedInterfaces = parseTrustedInterfaces($status?.trustedLanInterfaces);
+  $: trustedInterfaces = $status?.interfaceDetails?.length
+    ? $status.interfaceDetails
+      .filter(item => item.kind !== 'loopback')
+      .map(item => ({
+        name: item.name,
+        cidr: item.address,
+        address: item.address.split('/')[0],
+      }))
+    : parseTrustedInterfaces($status?.trustedLanInterfaces);
   $: extraTokens = splitTokens(current?.EXTRA_INTERFACES ?? '');
   $: listeningAddresses = formatAddresses($status?.interfaces);
   $: hasSelectedInterface = trustedInterfaces.some(item => interfaceSelected(item.name, item.cidr, item.address, extraTokens));
@@ -337,6 +345,12 @@
                 <span class="field-hint">{$messages.extraInterfacesShortHint}</span>
               </label>
             </details>
+            <button
+              type="button"
+              class="btn btn-small btn-text interface-picker-refresh"
+              disabled={refreshingInterfaces}
+              onclick={refreshInterfaceData}
+            >{$messages.refreshInterfaces}</button>
           </div>
         {/if}
 

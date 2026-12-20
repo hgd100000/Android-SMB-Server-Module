@@ -744,21 +744,23 @@ static void init_sysinfo()
 {
 	char hostn[HOST_NAME_MAX + 1];
 
-	if (!hostname && gethostname(hostn, sizeof(hostn) - 1) != 0)
-		err(EXIT_FAILURE, "gethostname");
+	if (!hostname) {
+		if (gethostname(hostn, sizeof(hostn) - 1) != 0)
+			err(EXIT_FAILURE, "gethostname");
 
-	char *p = strchr(hostn, '.');
-	if (p) *p = '\0';
-	hostname = strdup(hostn);
+		char *p = strchr(hostn, '.');
+		if (p) *p = '\0';
+		hostname = strdup(hostn);
+	}
 
-	if (!hostaliases && !(hostaliases = get_smbparm("additional dns hostnames", "")))
-		err(EXIT_FAILURE, "get_smbparm");
+	if (!hostaliases)
+		hostaliases = strdup("");
 
 	if (!netbiosname && !(netbiosname = get_smbparm("netbios name", hostname)))
 		err(EXIT_FAILURE, "get_smbparm");
 
-	if (!netbiosaliases && !(netbiosaliases = get_smbparm("netbios aliases", "")))
-		err(EXIT_FAILURE, "get_smbparm");
+	if (!netbiosaliases)
+		netbiosaliases = strdup("");
 
 	if (!workgroup && !(workgroup = get_smbparm("workgroup", "WORKGROUP")))
 		err(EXIT_FAILURE, "get_smbparm");
@@ -778,8 +780,6 @@ int main(int argc, char **argv)
 	int opt;
 	const char *prog = basename(argv[0]);
 	unsigned int ipv46 = 0, tcpudp = 0, llmnrwsdd = 0;
-
-	init_sysinfo();
 
 	while ((opt = getopt(argc, argv, "hd46utlwLWi:H:N:G:b:")) != -1) {
 		switch (opt) {
@@ -859,6 +859,8 @@ int main(int argc, char **argv)
 		llmnrwsdd = _LLMNR | _WSDD;
 	if (!tcpudp)
 		tcpudp = _TCP | _UDP;
+
+	init_sysinfo();
 
 	if (is_daemon) {
 		pid_t pid = fork();

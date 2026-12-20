@@ -91,14 +91,21 @@
     const onVisibility = () => {
       if (document.visibilityState === 'visible') refreshSoon();
     };
+    const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', refreshSoon);
     window.addEventListener('online', refreshSoon);
+    window.addEventListener('offline', refreshSoon);
+    window.addEventListener('pageshow', refreshSoon);
+    connection?.addEventListener('change', refreshSoon);
     return () => {
       if (timer !== null) clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', refreshSoon);
       window.removeEventListener('online', refreshSoon);
+      window.removeEventListener('offline', refreshSoon);
+      window.removeEventListener('pageshow', refreshSoon);
+      connection?.removeEventListener('change', refreshSoon);
     };
   });
 </script>

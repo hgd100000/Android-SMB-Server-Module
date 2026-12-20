@@ -86,6 +86,29 @@ pub fn trusted(name: &str) -> bool {
     .any(|p| name.starts_with(p))
         || Path::new(&format!("/sys/class/net/{name}/wireless")).is_dir()
 }
+pub fn interface_kind(name: &str) -> &'static str {
+    if name == "lo" {
+        "loopback"
+    } else if name.starts_with("rndis") || name.starts_with("usb") {
+        "usb"
+    } else if name.starts_with("bnep") || name.starts_with("bt-pan") {
+        "bluetooth"
+    } else if name.starts_with("eth") || name.starts_with("en") {
+        "ethernet"
+    } else if name.starts_with("br") || name.starts_with("bond") {
+        "bridge"
+    } else if [
+        "wlan", "wifi", "mlan", "ap", "swlan", "softap",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
+        || Path::new(&format!("/sys/class/net/{name}/wireless")).is_dir()
+    {
+        "wifi"
+    } else {
+        "other"
+    }
+}
 pub fn network() -> Result<Vec<(String, String)>> {
     let mut head = std::ptr::null_mut();
     if unsafe { libc::getifaddrs(&mut head) } != 0 {

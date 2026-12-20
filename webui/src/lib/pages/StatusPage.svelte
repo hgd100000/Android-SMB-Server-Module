@@ -10,7 +10,14 @@
   import type { ShareStatus, Status } from '../types';
 
   let privacyVisible = false;
-  let copyTarget: { name: string; smb: string[]; windows: string[] } | null = null;
+  let refreshingInterfaces = false;
+  let copyTarget: {
+    name: string;
+    smb: string[];
+    windows: string[];
+    deviceSmb: string;
+    deviceWindows: string;
+  } | null = null;
 
   $: current = $status;
   $: busy = $action !== null;
@@ -19,6 +26,7 @@
   $: activeShareCount = current?.activeShareCount
     ?? shareList.filter(share => share.enabled !== '0').length;
   $: shareCount = current?.shareCount ?? shareList.length;
+  $: interfaceItems = (current?.interfaceDetails ?? []).filter(item => item.included !== false);
   $: authText = current
     ? (current.authMode === 'user' ? $messages.authUserValue : $messages.authGuest)
     : '';
@@ -56,13 +64,27 @@
     notify(ok ? $messages.copied : $messages.operationFailed, ok ? 'ok' : 'warn');
   }
 
+  async function refreshInterfaceList() {
+    refreshingInterfaces = true;
+    try {
+      await refreshStatus();
+    } finally {
+      refreshingInterfaces = false;
+    }
+  }
+
   function openCopyFor(share: ShareStatus) {
     const smb = (share.addresses ?? '').split(/\s+/).filter(Boolean);
     if (!smb.length) return;
+    const netbiosName = String($status?.netbiosName ?? '').trim();
+    const sharePath = smb[0].replace(/^smb:\/\/[^/]+\//i, '');
+    const deviceSmb = netbiosName && sharePath ? `smb://${netbiosName}/${sharePath}` : '';
     copyTarget = {
       name: share.name || $messages.shareLabel,
       smb,
       windows: smb.map(toWindowsPath).filter(Boolean),
+      deviceSmb,
+      deviceWindows: deviceSmb ? toWindowsPath(deviceSmb) : '',
     };
   }
 
@@ -222,10 +244,27 @@
           <div class="row-copy"><span class="row-title">{$messages.listenScope}</span></div>
           <span class="row-value">{listenScopeText}</span>
         </div>
-        <div class="row">
+        <div class="row interface-status-row">
           <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
           <span class="row-value inline-value">
-            <span class="mono">{$status.interfaces ? (privacyVisible ? $status.interfaces : maskIps($status.interfaces)) : '-'}</span>
+            {#if interfaceItems.length}
+              <span class="interface-status-list">
+                {#each interfaceItems as item (item.name + ' ' + item.address)}
+                  <span class="interface-status-item">
+                    <span class="interface-status-name">{item.name}</span>
+                    <span class="mono">{privacyVisible ? item.address : maskIps(item.address)}</span>
+                  </span>
+                {/each}
+              </span>
+            {:else}
+              <span class="mono">{$status.interfaces ? (privacyVisible ? $status.interfaces : maskIps($status.interfaces)) : '-'}</span>
+            {/if}
+            <button
+              type="button"
+              class="btn btn-small btn-text"
+              disabled={refreshingInterfaces}
+              onclick={refreshInterfaceList}
+            >{$messages.refreshInterfaces}</button>
           </span>
         </div>
       </section>
@@ -243,6 +282,32 @@
       <h3 class="dialog-title">{$messages.copyAddress}</h3>
       <p class="field-hint" style="margin: -4px 0 10px;">{$messages.shareLabel}: {copyTarget.name}</p>
       <div class="copy-options">
+        {#if copyTarget.deviceSmb}
+          <div class="copy-option-group-title">{$messages.deviceNameAccess}</div>
+          <div class="copy-option">
+            <div class="copy-option-copy">
+              <span class="field-label">{$messages.smbAddress}</span>
+              <div class="copy-option-value mono">{copyTarget.deviceSmb}</div>
+            </div>
+            <button
+              class="btn btn-small btn-tonal"
+              onclick={() => copyValue(copyTarget?.deviceSmb ?? '')}
+            >{$messages.copy}</button>
+          </div>
+          {#if copyTarget.deviceWindows}
+            <div class="copy-option">
+              <div class="copy-option-copy">
+                <span class="field-label">{$messages.windowsPath}</span>
+                <div class="copy-option-value mono">{copyTarget.deviceWindows}</div>
+              </div>
+              <button
+                class="btn btn-small btn-tonal"
+                onclick={() => copyValue(copyTarget?.deviceWindows ?? '')}
+              >{$messages.copy}</button>
+            </div>
+          {/if}
+        {/if}
+        <div class="copy-option-group-title">{$messages.ipAccess}</div>
         {#each copyTarget.smb as address}
           <div class="copy-option">
             <div class="copy-option-copy">
@@ -276,3 +341,41 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .interface-status-row {
+    align-items: flex-start;
+  }
+
+  .interface-status-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    justify-content: flex-end;
+  }
+
+  .interface-status-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    font-size: 13px;
+  }
+
+  .interface-status-name {
+    font-weight: 600;
+  }
+
+  .copy-option-group-title {
+    margin: 8px 0 0;
+    color: var(--on-surface-2);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .copy-option-group-title:first-child {
+    margin-top: 0;
+  }
+</style>

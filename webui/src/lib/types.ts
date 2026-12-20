@@ -6,6 +6,13 @@ export interface ShareStatus {
   addresses?: string;
 }
 
+export interface InterfaceStatus {
+  name: string;
+  address: string;
+  kind?: string;
+  included?: boolean;
+}
+
 export interface Status {
   running: boolean;
   waitingNetwork?: boolean;
@@ -18,6 +25,7 @@ export interface Status {
   bindInterfaces?: string;
   configPath?: string;
   trustedLanInterfaces?: string;
+  interfaceDetails?: InterfaceStatus[];
   shareCount?: number;
   activeShareCount?: number;
   shares?: ShareStatus[];
