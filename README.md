@@ -587,7 +587,6 @@ bin/smbwsdlock.dex               Wi‑Fi 多播锁 Java 回退 Dex（Android 9�
 webroot/                         WebUI
 webroot/runtime-config.js        安装时写入当前模块目录和数据目录
 webui/                           WebUI 源码（Svelte 5 + Vite + TypeScript）
-docs/                            验证记录与界面截图
 ```
 
 `sha256sum.txt` 供人工或发布流程核对文件，目前安装脚本不会强制校验整包哈希。
@@ -596,59 +595,9 @@ docs/                            验证记录与界面截图
 
 完整的环境准备、环境变量和逐步构建命令见 [BUILDING.md](BUILDING.md)。
 
-Windows 下重新编译 Rust 管理核心：
-
-```powershell
-./native/build.ps1 -Ndk <NDK r30 路径>
-python scripts/package_module.py
-```
-
-`native/build.ps1` 会使用 NDK r30 的 `clang.exe` 链接 `aarch64-linux-android`，Cargo 依赖来自仓库内 `vendor/`，构建时需要 `--offline --locked`。生成的 `smbctl` 会复制到 `bin/smbctl`。
-
-WebUI 源码在 `webui/`，构建产物直接写入 `webroot/`，不要手工编辑 `webroot/`。需要 Node.js 22.12+（当前使用 Node 24）：
-
-```powershell
-cd webui
-npm ci
-npm run check
-npm run build
-```
-
-构建目标固定为 WebView 96（Chrome 96），不生成旧 WebView 兼容包。`webroot/index.html` 带有旧 WebView 更新提示；`customize.sh` 会在安装结束时打印最低 WebView 提醒。
-
-WSD 发现组件 `bin/wsdd2` 的源码在 `native/wsdd2/`，使用相同 NDK 构建：
-
-```powershell
-./native/wsdd2/build.ps1 -Ndk <NDK r30 路径>
-./native/wsdlock/build-native.ps1 -Ndk <NDK r30 路径>
-```
-
-本版使用 Samba 4.25.4 源码重新编译 `smbd`、`nmbd`、四个 RPC 辅助程序和测试用 `smbclient`，模块只打包前六个服务器 ELF；同时更新 Rust 管理核心、WebUI、模块入口脚本和元数据。
-
-通知 Dex 可使用 JDK 17 与 Android SDK 重新构建；Android SDK 只需要 platform 36 和 build-tools 36.0.0，不安装 Android Studio。构建前设置 `JAVA_HOME` 和 `ANDROID_HOME`：
-
-```powershell
-./native/notify/build.ps1 -Sdk $env:ANDROID_HOME
-./native/wsdlock/build.ps1 -Sdk $env:ANDROID_HOME
-```
-
-Samba 4.25.4 构建示例：
-
-```powershell
-./build/build.ps1 -SambaVersion 4.25.4 -DeviceSerial <ARM64 设备序列号>
-```
-
-重新打包：
-
-```powershell
-python scripts/package_module.py
-```
-
-输出到 `dist/SMB-Server-V{当前版本}.zip` 及对应 `.sha256`，同时由脚本生成仅包含当前版本的 `dist/changelog.md`。完整历史保留在仓库根目录 `CHANGELOG.md`。ZIP 中的 `sha256sum.txt` 会由脚本重新生成并校验每个运行时文件。
-
-只重新生成当前版本发布日志、不重建 ZIP：`python scripts/package_module.py --changelog-only`。
-
-Samba 二进制源码构建流程见 [build/build.ps1](build/build.ps1) 及 `build/` 目录内的资料；本版使用 Samba 4.25.4 源码和 NDK r30/API 28 重新生成六个服务器 ELF。构建缓存目录、ADB、MSYS2、GPG 等环境路径按脚本和环境变量自行配置。
+- WebUI 源码在 `webui/`，构建产物写入 `webroot/`，不要手工编辑 `webroot/`。目标固定为 WebView 96（Chrome 96），不生成旧 WebView 兼容包；`webroot/index.html` 带有旧 WebView 更新提示。
+- Samba 构建使用 NDK r30 / API 28。当前版本使用 Samba 4.25.4；模块只打包 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad` 和 `rpcd_winreg`，测试用 `smbclient` 不打包。
+- 重新打包输出到 `dist/SMB-Server-V{当前版本}.zip` 及对应 `.sha256`，并生成 `dist/changelog.md`；ZIP 中的 `sha256sum.txt` 会重新生成并校验每个运行时文件。完整历史保留在 [CHANGELOG.md](CHANGELOG.md)；只生成当前版本发布日志可使用 `python scripts/package_module.py --changelog-only`。
 
 ## 许可与第三方组件
 

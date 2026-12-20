@@ -5,6 +5,3 @@ native/smbctl/target/
 
 native/notify/target/
 native/wsdlock/target/
-build/dist/
-
-native/propwait/target/

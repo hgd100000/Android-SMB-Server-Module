@@ -59,6 +59,8 @@ npm run build
 Set-Location ..
 ```
 
+构建目标固定为 WebView 96（Chrome 96），不生成旧 WebView 兼容包。`webroot/index.html` 带有旧 WebView 更新提示。
+
 ### WSD 原生组件
 
 ```powershell
@@ -85,6 +87,8 @@ Samba 交叉配置需要一台已通过 ADB 连接的 ARM64 设备；只用于�
 
 如果当前只连接了一台设备，可以省略 `-DeviceSerial`。`-BuildProfile size` 是当前发布配置；`-BuildScope all` 会构建服务器 ELF 和测试用 `smbclient`。如需清理 Samba 工作缓存后重建，可以加 `-Clean`。
 
+模块只打包 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad` 和 `rpcd_winreg`；测试用 `smbclient` 不进入发布包。
+
 ### 打包
 
 ```powershell
@@ -92,3 +96,9 @@ python scripts/package_module.py
 ```
 
 脚本生成 `dist/SMB-Server-V{版本}.zip`、对应的 `.sha256` 和仅包含当前版本的 `dist/changelog.md`。发布前请同步检查 `module.prop`、`update.json` 和 `SOURCE_SHA256SUMS.txt`。
+
+只重新生成当前版本发布日志、不重建 ZIP：
+
+```powershell
+python scripts/package_module.py --changelog-only
+```

@@ -33,7 +33,7 @@ files = [root / name for name in (
     'network_watch.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE',
     'THIRD_PARTY_NOTICES.md', 'NOTICE.md'
 )]
-for folder in ('bin', 'META-INF', 'webroot', 'docs', 'licenses'):
+for folder in ('bin', 'META-INF', 'webroot', 'licenses'):
     files.extend(p for p in (root / folder).rglob('*') if p.is_file())
 files.extend(
     p for p in (root / 'native' / 'smbctl' / 'vendor').rglob('*')
