@@ -1,5 +1,6 @@
 <script lang="ts">
   import SwitchRow from '../components/SwitchRow.svelte';
+  import SelectField from '../components/SelectField.svelte';
   import { lang, LANGUAGES, messages, setLang } from '../i18n';
   import {
     resolvedTheme,
@@ -41,16 +42,12 @@
       >{$messages.themeOled}</button>
     </div>
   {/if}
-  <label class="field" style="margin-top: 16px; margin-bottom: 0;">
-    <span class="field-label">{$messages.languageTitle}</span>
-    <select
-      class="select"
+  <div style="margin-top: 16px;">
+    <SelectField
+      label={$messages.languageTitle}
       value={$lang}
-      onchange={(event) => setLang((event.currentTarget as HTMLSelectElement).value as typeof $lang)}
-    >
-      {#each LANGUAGES as option}
-        <option value={option.code}>{option.label}</option>
-      {/each}
-    </select>
-  </label>
+      options={LANGUAGES.map(option => ({ value: option.code, label: option.label }))}
+      onchange={(value) => setLang(value as typeof $lang)}
+    />
+  </div>
 </section>

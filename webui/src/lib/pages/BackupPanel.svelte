@@ -100,8 +100,8 @@
   }
 </script>
 
-<section class="card">
-  <h3 class="section-heading">{$messages.backupTitle}</h3>
+<section class="maintenance-section">
+  <h4 class="subsection-heading">{$messages.backupTitle}</h4>
   <div class="page-stack">
     <div>
       <div class="action-grid">

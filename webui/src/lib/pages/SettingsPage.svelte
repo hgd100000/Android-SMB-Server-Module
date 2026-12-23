@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
+  import SelectField from '../components/SelectField.svelte';
   import { messages } from '../i18n';
   import { friendlyError } from '../utils';
   import { status } from '../stores/status';
@@ -55,10 +56,6 @@
 
   function onSwitch(key: string, value: boolean) {
     setFieldAndQueue(key, value ? '1' : '0', 500);
-  }
-
-  function onSelect(key: string, event: Event) {
-    setFieldAndQueue(key, (event.currentTarget as HTMLSelectElement).value, 500);
   }
 
   function setShare(index: number, patch: Partial<ShareEditor>, commit = true) {
@@ -146,17 +143,15 @@
     <div class="page-grid">
       <section class="card">
         <h3 class="section-heading">{$messages.authSettings}</h3>
-        <label class="field">
-          <span class="field-label">{$messages.authMode}</span>
-          <select
-            class="select"
-            value={$config.AUTH_MODE}
-            onchange={(event) => onSelect('AUTH_MODE', event)}
-          >
-            <option value="guest">{$messages.authGuest}</option>
-            <option value="user">{$messages.authUser}</option>
-          </select>
-        </label>
+        <SelectField
+          label={$messages.authMode}
+          value={$config.AUTH_MODE ?? ''}
+          options={[
+            { value: 'guest', label: $messages.authGuest },
+            { value: 'user', label: $messages.authUser },
+          ]}
+          onchange={(value) => setFieldAndQueue('AUTH_MODE', value, 500)}
+        />
 
         {#if $config.AUTH_MODE === 'user'}
           <label class="field">

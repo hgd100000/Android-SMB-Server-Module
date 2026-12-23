@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
+  import SelectField from '../components/SelectField.svelte';
   import RefreshButton from '../components/RefreshButton.svelte';
   import InterfaceList from '../components/InterfaceList.svelte';
   import { messages } from '../i18n';
@@ -22,6 +23,8 @@
     'SMB2_02', 'SMB2_10', 'SMB3', 'SMB3_00', 'SMB3_02', 'SMB3_11',
   ];
   const maxProtocols = [...protocols].reverse();
+  const protocolOptions = protocols.map(protocol => ({ value: protocol, label: protocol }));
+  const maxProtocolOptions = maxProtocols.map(protocol => ({ value: protocol, label: protocol }));
 
   let helpOpen = false;
   let refreshingInterfaces = false;
@@ -128,9 +131,6 @@
     setFieldAndQueue(key, value ? '1' : '0', 500);
   }
 
-  function onSelect(key: string, event: Event) {
-    setFieldAndQueue(key, (event.currentTarget as HTMLSelectElement).value, 500);
-  }
 </script>
 
 {#if $configLoading && !$config}
@@ -173,30 +173,18 @@
     <div class="page-grid">
       <section class="card">
         <h3 class="section-heading">{$messages.protocolPort}</h3>
-        <label class="field">
-          <span class="field-label">{$messages.minProtocol}</span>
-          <select
-            class="select"
-            value={$config.MIN_PROTOCOL}
-            onchange={(event) => onSelect('MIN_PROTOCOL', event)}
-          >
-            {#each protocols as protocol}
-              <option value={protocol}>{protocol}</option>
-            {/each}
-          </select>
-        </label>
-        <label class="field">
-          <span class="field-label">{$messages.maxProtocol}</span>
-          <select
-            class="select"
-            value={$config.MAX_PROTOCOL}
-            onchange={(event) => onSelect('MAX_PROTOCOL', event)}
-          >
-            {#each maxProtocols as protocol}
-              <option value={protocol}>{protocol}</option>
-            {/each}
-          </select>
-        </label>
+        <SelectField
+          label={$messages.minProtocol}
+          value={$config.MIN_PROTOCOL ?? ''}
+          options={protocolOptions}
+          onchange={(value) => setFieldAndQueue('MIN_PROTOCOL', value, 500)}
+        />
+        <SelectField
+          label={$messages.maxProtocol}
+          value={$config.MAX_PROTOCOL ?? ''}
+          options={maxProtocolOptions}
+          onchange={(value) => setFieldAndQueue('MAX_PROTOCOL', value, 500)}
+        />
         <label class="field">
           <span class="field-label">{$messages.port}</span>
           <input

@@ -3,8 +3,10 @@
 - 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
 - 移除已无调用方的 `network_watch.sh` 旧入口，监听器统一由 `smbctl watch` 管理。
 - 模块 ZIP 不再包含内部 `sha256sum.txt`，整包校验使用发布目录的 `.zip.sha256` 文件。
+- WebUI 升级到 `1.1.0`：配置备份与恢复并入维护中心；运行状态改为详细的图形化诊断视图，诊断信息改为完整状态 JSON；“刷新状态与卡片”统一到日志与状态标题栏。
+- WebUI 新增统一 Material 风格下拉框，替换认证模式、协议和语言的原生选择框；长日志/诊断弹窗按屏幕安全区限高，标题与底部按钮固定，正文独立滚动。
 - 更新 GnuTLS 至 3.8.14、Nettle 至 4.0，并新增外部 Libtasn1 4.21.0 依赖；GMP 6.3.0 保持不变。GnuTLS 3.8.14 包含三项安全修复，六个 Samba 服务器 ELF 已重新编译并静态链接。
-- Rust 管理核心更新 libc 至 0.2.192（serde_json 保持 1.0.157），并同步 vendor；WebUI 无改动。
+- Rust 管理核心更新 libc 至 0.2.192（serde_json 保持 1.0.157），并同步 vendor。
 - 测试版版本为 `v1.5.1beta1`（`versionCode 71`）；Rust 管理核心保持 `1.0.0`。
 
 # v1.5（2026-12-20）

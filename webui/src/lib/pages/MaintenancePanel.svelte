@@ -1,30 +1,38 @@
 <script lang="ts">
+  import BackupPanel from './BackupPanel.svelte';
   import { getLogText, getSmbConfText, getStatusText } from '../api';
   import { messages } from '../i18n';
   import { notify } from '../snackbar';
+  import { serviceState } from '../serviceState';
   import { action, refreshModuleCard, runServiceAction } from '../stores/actions';
-  import { status } from '../stores/status';
+  import { refreshStatus, status } from '../stores/status';
   import { copyText } from '../utils';
 
-  type OutputKind = 'log' | 'status' | 'config';
+  type OutputKind = 'log' | 'config' | 'diagnostics';
 
   let outputOpen = false;
+  let outputKind: OutputKind | null = null;
   let outputTitle = '';
   let outputText = '';
   let outputLoading: OutputKind | null = null;
   let forceConfirmOpen = false;
-  let diagnosticsOpen = false;
+  let runtimeOpen = false;
 
   $: busy = $action !== null || outputLoading !== null;
-  $: diagnosticsListenScope = $status?.bindInterfaces === '1'
+  $: runtimeListenScope = $status?.bindInterfaces === '1'
     ? $messages.listenTrusted
     : $messages.listenAll;
-  $: diagnosticsInterfaces = ($status?.interfaceDetails ?? [])
+  $: runtimeInterfaces = ($status?.interfaceDetails ?? [])
     .filter(item => item.included !== false)
     .map(item => `${item.name} · ${item.address}`);
-  $: diagnosticsNetworkWatch = $status?.networkWatchMode === 'rust-rtnetlink-inotify-pidfd'
+  $: runtimeNetworkWatch = $status?.networkWatchMode === 'rust-rtnetlink-inotify-pidfd'
     ? 'rtnetlink + inotify + pidfd'
     : ($status?.networkWatchMode || '-');
+  $: runtimeShares = $status?.shares ?? [];
+  $: runtimeShareTotal = $status?.shareCount ?? runtimeShares.length;
+  $: runtimeShareActive = $status?.activeShareCount
+    ?? runtimeShares.filter(share => share.enabled !== '0').length;
+  $: runtimeAuth = $status?.authMode === 'user' ? $messages.authUserValue : $messages.authGuest;
 
   async function showOutput(kind: OutputKind) {
     if (outputLoading) return;
@@ -35,11 +43,12 @@
         : kind === 'config'
           ? await getSmbConfText()
           : await getStatusText();
+      outputKind = kind;
       outputTitle = kind === 'log'
         ? $messages.logModeModule
         : kind === 'config'
           ? $messages.logModeConfig
-          : $messages.runningStatus;
+          : $messages.diagnostics;
       outputText = text;
       outputOpen = true;
     } catch (error) {
@@ -47,6 +56,12 @@
     } finally {
       outputLoading = null;
     }
+  }
+
+  function openRuntime() {
+    if (busy || !$status) return;
+    runtimeOpen = true;
+    void refreshStatus();
   }
 
   async function copyOutput() {
@@ -59,24 +74,27 @@
     forceConfirmOpen = false;
     await runServiceAction('stop', 'stopping');
   }
-
-  async function copyDiagnostics() {
-    try {
-      const text = await getStatusText();
-      const ok = await copyText(text);
-      notify(ok ? $messages.copied : $messages.operationFailed, ok ? 'ok' : 'warn');
-    } catch (error) {
-      notify(`${$messages.operationFailed}: ${error instanceof Error ? error.message : String(error)}`, 'error', 5000);
-    }
-  }
 </script>
 
 <section class="card">
   <h3 class="section-heading">{$messages.maintenanceCenter}</h3>
   <div class="page-stack">
-    <div>
-      <h4 class="subsection-heading">{$messages.logsAndStatus}</h4>
-      <div class="action-grid">
+    <div class="maintenance-section">
+      <div class="section-heading-row">
+        <h4 class="subsection-heading">{$messages.logsAndStatus}</h4>
+        <button class="btn btn-small btn-text" disabled={busy} onclick={() => refreshModuleCard()}>
+          {#if $action === 'refresh'}<span class="spinner"></span>{/if}
+          {$messages.refreshCard}
+        </button>
+      </div>
+      <div class="action-grid maintenance-status-grid">
+        <button
+          class="btn btn-tonal btn-small"
+          disabled={busy || !$status}
+          onclick={openRuntime}
+        >
+          {$messages.runningStatus}
+        </button>
         <button
           class="btn btn-tonal btn-small"
           disabled={busy}
@@ -88,14 +106,6 @@
         <button
           class="btn btn-tonal btn-small"
           disabled={busy}
-          onclick={() => showOutput('status')}
-        >
-          {#if outputLoading === 'status'}<span class="spinner"></span>{/if}
-          {$messages.runningStatus}
-        </button>
-        <button
-          class="btn btn-tonal btn-small"
-          disabled={busy}
           onclick={() => showOutput('config')}
         >
           {#if outputLoading === 'config'}<span class="spinner"></span>{/if}
@@ -103,19 +113,20 @@
         </button>
         <button
           class="btn btn-tonal btn-small"
-          disabled={busy || !$status}
-          onclick={() => { diagnosticsOpen = true; }}
-        >{$messages.diagnostics}</button>
+          disabled={busy}
+          onclick={() => showOutput('diagnostics')}
+        >
+          {#if outputLoading === 'diagnostics'}<span class="spinner"></span>{/if}
+          {$messages.diagnostics}
+        </button>
       </div>
       <div class="field-hint">{$messages.logsAndStatusHint}</div>
     </div>
-    <div>
-      <button class="btn btn-outline" disabled={busy} onclick={() => refreshModuleCard()}>
-        {$messages.refreshCard}
-      </button>
-      <div class="field-hint">{$messages.cacheHint}</div>
-    </div>
-    <div>
+
+    <BackupPanel />
+
+    <div class="maintenance-section">
+      <h4 class="subsection-heading">{$messages.serviceControl}</h4>
       <button class="btn btn-danger" disabled={busy} onclick={() => { forceConfirmOpen = true; }}>
         {$messages.forceStop}
       </button>
@@ -128,11 +139,16 @@
   <div class="dialog-overlay" role="presentation" onclick={(event) => {
     if (event.target === event.currentTarget) outputOpen = false;
   }}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-label={outputTitle}>
+    <div class="dialog dialog-with-pre" role="dialog" aria-modal="true" aria-label={outputTitle}>
       <h3 class="dialog-title">{outputTitle}</h3>
+      {#if outputKind === 'diagnostics'}
+        <p class="dialog-body">{$messages.diagnosticsJsonHint}</p>
+      {/if}
       <pre class="dialog-pre">{outputText || $messages.noLog}</pre>
       <div class="dialog-actions">
-        <button class="btn btn-small btn-text" disabled={!outputText} onclick={copyOutput}>{$messages.copy}</button>
+        <button class="btn btn-small btn-text" disabled={!outputText} onclick={copyOutput}>
+          {outputKind === 'diagnostics' ? $messages.copyFullJson : $messages.copy}
+        </button>
         <button class="btn btn-small btn-tonal" onclick={() => { outputOpen = false; }}>{$messages.close}</button>
       </div>
     </div>
@@ -152,77 +168,137 @@
   </div>
 {/if}
 
-{#if diagnosticsOpen}
+{#if runtimeOpen}
   <div
     class="dialog-overlay"
     role="presentation"
-    onclick={(event) => { if (event.target === event.currentTarget) diagnosticsOpen = false; }}
+    onclick={(event) => { if (event.target === event.currentTarget) runtimeOpen = false; }}
   >
-    <div class="dialog dialog-scroll" role="dialog" aria-modal="true" aria-label={$messages.diagnostics}>
-      <h3 class="dialog-title">{$messages.diagnostics}</h3>
-      <div class="diagnostics-list">
-        <div class="row">
-          <div class="row-copy"><span class="row-title">PID</span></div>
-          <span class="row-value mono">{$status?.pid || '-'}</span>
+    <div class="dialog dialog-runtime" role="dialog" aria-modal="true" aria-label={$messages.runningStatus}>
+      <div class="runtime-dialog-header">
+        <div class="runtime-dialog-heading">
+          <h3 class="dialog-title">{$messages.runningStatus}</h3>
+          <p class="field-hint runtime-hint">{$messages.runtimeHint}</p>
         </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.sambaVersion}</span></div>
-          <span class="row-value mono">{$status?.version || '-'}</span>
+        <span class="state-chip tone-{$serviceState.tone} runtime-state">
+          <span class="state-dot"></span>{$serviceState.text}
+        </span>
+      </div>
+      <div class="runtime-dialog-body">
+        <div class="runtime-metrics">
+          <div class="runtime-metric">
+            <span class="runtime-metric-label">{$messages.serviceAddressLabel}</span>
+            <span class="runtime-metric-value mono">{$status?.addresses || '-'}</span>
+          </div>
+          <div class="runtime-metric">
+            <span class="runtime-metric-label">{$messages.port}</span>
+            <span class="runtime-metric-value mono">{$status?.port || '-'}</span>
+          </div>
+          <div class="runtime-metric">
+            <span class="runtime-metric-label">{$messages.protocol}</span>
+            <span class="runtime-metric-value mono">{$status?.minProtocol || '-'} – {$status?.maxProtocol || '-'}</span>
+          </div>
+          <div class="runtime-metric">
+            <span class="runtime-metric-label">{$messages.listenScope}</span>
+            <span class="runtime-metric-value">{runtimeListenScope}</span>
+          </div>
         </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.smbctlVersion}</span></div>
-          <span class="row-value mono">{$status?.netwatchVersion || '-'}</span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.protocol}</span></div>
-          <span class="row-value mono">{$status?.minProtocol || '-'} – {$status?.maxProtocol || '-'}</span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.listenScope}</span></div>
-          <span class="row-value">{diagnosticsListenScope}</span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
-          <span class="row-value mono diagnostics-interface-list">
-            {#if diagnosticsInterfaces.length}
-              {#each diagnosticsInterfaces as line (line)}
-                <span class="diagnostics-interface-line">{line}</span>
+
+        <section class="runtime-group">
+          <h4 class="runtime-group-title">{$messages.runtimeNetwork}</h4>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.interfaceList}</span></div>
+            <span class="row-value mono diagnostics-interface-list">
+              {#if runtimeInterfaces.length}
+                {#each runtimeInterfaces as line (line)}
+                  <span class="diagnostics-interface-line">{line}</span>
+                {/each}
+              {:else}
+                <span>-</span>
+              {/if}
+            </span>
+          </div>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.networkWatchLabel}</span></div>
+            <span class="row-value mono">{$status?.networkWatchMode ? runtimeNetworkWatch : '-'}</span>
+          </div>
+        </section>
+
+        <section class="runtime-group">
+          <h4 class="runtime-group-title">{$messages.runtimeSharing}</h4>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.shareLabel}</span></div>
+            <span class="row-value">{$messages.sharesEnabled} {runtimeShareActive}/{runtimeShareTotal}</span>
+          </div>
+          {#if runtimeShares.length}
+            <div class="runtime-share-list">
+              {#each runtimeShares as share, index (index)}
+                <div class="runtime-share-item">
+                  <span class="mono runtime-share-name">{share.name || '-'}</span>
+                  <span class="badge {share.enabled === '0' ? 'warn' : 'ok'}">
+                    {share.enabled === '0' ? $messages.shareDisabled : $messages.shareEnabled}
+                  </span>
+                  <span class="badge">{share.readOnly === '1' ? $messages.readOnlyValue : $messages.readWrite}</span>
+                </div>
               {/each}
-            {:else}
-              <span>-</span>
-            {/if}
-          </span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.networkWatchLabel}</span></div>
-          <span class="row-value mono">{diagnosticsNetworkWatch}</span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.wsdLabel}</span></div>
-          <span class="row-value">{$status?.wsdRunning ? $messages.running : $messages.stopped}</span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.wsdInterfacesLabel}</span></div>
-          <span class="row-value mono">{$status?.wsdInterfaces?.length ? $status.wsdInterfaces.join(' ') : '-'}</span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.netbiosLabel}</span></div>
-          <span class="row-value">{$status?.netbiosRunning ? $messages.running : $messages.stopped}</span>
-        </div>
-        <div class="row">
-          <div class="row-copy"><span class="row-title">{$messages.passwordStatusLabel}</span></div>
-          <span class="row-value">
-            {$status?.passwordSet ? $messages.passwordSet : $messages.passwordNotSet}
-          </span>
-        </div>
+            </div>
+          {/if}
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.auth}</span></div>
+            <span class="row-value">{$status ? runtimeAuth : '-'}</span>
+          </div>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.usernameShort}</span></div>
+            <span class="row-value mono">{$status?.smbUsername || '-'}</span>
+          </div>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.passwordStatusLabel}</span></div>
+            <span class="row-value">
+              {$status?.passwordSet ? $messages.passwordSet : $messages.passwordNotSet}
+            </span>
+          </div>
+        </section>
+
+        <section class="runtime-group">
+          <h4 class="runtime-group-title">{$messages.runtimeDiscovery}</h4>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.wsdLabel}</span></div>
+            <span class="badge {$status?.wsdRunning ? 'ok' : 'warn'}">
+              {$status?.wsdEnabled === false ? $messages.shareDisabled : $status?.wsdRunning ? $messages.running : $messages.stopped}
+            </span>
+          </div>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.wsdInterfacesLabel}</span></div>
+            <span class="row-value mono">{$status?.wsdInterfaces?.length ? $status.wsdInterfaces.join(' ') : '-'}</span>
+          </div>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.wsdLockLabel}</span></div>
+            <span class="badge {$status?.wsdLockRunning ? 'ok' : 'warn'}">
+              {$status?.wsdLockRunning ? $messages.running : $messages.stopped}
+            </span>
+          </div>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.netbiosLabel}</span></div>
+            <span class="badge {$status?.netbiosRunning ? 'ok' : 'warn'}">
+              {$status?.netbiosEnabled === false ? $messages.shareDisabled : $status?.netbiosRunning ? $messages.running : $messages.stopped}
+            </span>
+          </div>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.netbiosName}</span></div>
+            <span class="row-value mono">{$status?.netbiosName || '-'}</span>
+          </div>
+        </section>
+
+        <section class="runtime-group">
+          <h4 class="runtime-group-title">{$messages.runtimeConfig}</h4>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.configFileLabel}</span></div>
+            <span class="row-value mono">{$status?.configPath || '-'}</span>
+          </div>
+        </section>
       </div>
       <div class="dialog-actions">
-        <button class="btn btn-small btn-text" onclick={copyDiagnostics}>
-          {$messages.copyDiagnostics}
-        </button>
-        <button class="btn btn-small btn-tonal" onclick={() => { diagnosticsOpen = false; }}>
-          {$messages.close}
-        </button>
+        <button class="btn btn-small btn-tonal" onclick={() => { runtimeOpen = false; }}>{$messages.close}</button>
       </div>
     </div>
   </div>
