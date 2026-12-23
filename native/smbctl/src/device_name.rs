@@ -67,9 +67,9 @@ fn run(program: &str, args: &[&str]) -> std::result::Result<Output, String> {
     }
 }
 
-fn settings_get(key: &str) -> Option<String> {
+fn settings_get(namespace: &str, key: &str) -> Option<String> {
     let output = Command::new("/system/bin/settings")
-        .args(["get", "global", key])
+        .args(["get", namespace, key])
         .output()
         .ok()?;
     if !output.status.success() {
@@ -87,8 +87,8 @@ fn settings_get(key: &str) -> Option<String> {
     }
 }
 
-fn settings_put(key: &str, value: &str) -> std::result::Result<(), String> {
-    run("/system/bin/settings", &["put", "global", key, value]).map(|_| ())
+fn settings_put(namespace: &str, key: &str, value: &str) -> std::result::Result<(), String> {
+    run("/system/bin/settings", &["put", namespace, key, value]).map(|_| ())
 }
 
 fn setprop(key: &str, value: &str) -> std::result::Result<(), String> {
@@ -147,7 +147,7 @@ fn set_net_hostname(value: &str) -> std::result::Result<(), String> {
 
 pub fn wait_ready() -> bool {
     for attempt in 0..24 {
-        if settings_get("device_name").is_some() {
+        if settings_get("global", "device_name").is_some() {
             return true;
         }
         if attempt < 23 {
@@ -173,13 +173,25 @@ pub fn sync(app: &App, c: &Config) -> SyncResult {
     let mut applied = Vec::new();
     let mut errors = Vec::new();
 
-    match settings_put("device_name", name) {
+    match settings_put("global", "device_name", name) {
         Ok(()) => applied.push("global device_name"),
         Err(error) => errors.push(error),
     }
 
-    match settings_put("revise_device_name", name) {
-        Ok(()) => applied.push("revise_device_name"),
+    match settings_put("global", "revise_device_name", name) {
+        Ok(()) => applied.push("global revise_device_name"),
+        Err(error) => errors.push(error),
+    }
+
+    // Lenovo ZUI Settings reads the displayed "About" device name from here.
+    match settings_put("system", "key_device_major_name", name) {
+        Ok(()) => applied.push("system key_device_major_name"),
+        Err(error) => errors.push(error),
+    }
+
+    // Keep Bluetooth's own name in sync with Settings.
+    match settings_put("secure", "bluetooth_name", name) {
+        Ok(()) => applied.push("secure bluetooth_name"),
         Err(error) => errors.push(error),
     }
 

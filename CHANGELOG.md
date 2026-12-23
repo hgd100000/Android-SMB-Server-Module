@@ -1,3 +1,8 @@
+# v1.5.1beta1（2026-12-24）
+
+- 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
+- 测试版版本为 `v1.5.1beta1`（`versionCode 71`）；Rust 管理核心保持 `1.0.0`。
+
 # v1.5（2026-12-20）
 
 - 修复 SMB 写入 Download 等非根目录子目录后，MediaProvider FUSE 视图仍缓存为 0 字节的问题：FUSE 属性刷新扩展到嵌套路径，新建普通目录会递归纳入监听，并由目录监听器在文件关闭或移入后触发；Android 和隐藏目录仍排除。

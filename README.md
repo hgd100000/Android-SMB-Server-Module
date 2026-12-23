@@ -2,7 +2,7 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.5`
+- 当前版本：`v1.5.1beta1`
 - versionCode：`71`
 - 模块名称：`Android SMB Server`
 - 模块 ID：`android-smb-server`
@@ -30,6 +30,11 @@
 ## 上游来源与署名
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
+
+## v1.5.1beta1（2026-12-24）主要改动
+
+- 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
+- 测试版版本为 `v1.5.1beta1`（`versionCode 71`）；Rust 管理核心保持 `1.0.0`。
 
 ## v1.5（2026-12-20）主要改动
 
@@ -401,7 +406,8 @@ WebUI 的“高级 → 网络发现与设备名称”中提供“启用 NetBIOS 
 
 WebUI 的“高级 → 网络发现与设备名称”中提供“同步系统设备名称（DHCP）”开关，默认关闭。开启后，只有 WSD 设备名称不是默认值 `ANDROIDSMB` 时才会修改系统设备名称。
 
-- 写入 `Settings.Global.revise_device_name`（系统设置里的手机名称）、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；不存在的项只报错，不中止其他写入。
+- 写入 `Settings.System.key_device_major_name`、`Settings.Secure.bluetooth_name`、`Settings.Global.revise_device_name`、`global device_name`、`ro.vendor.oplus.market.enname` 和 `net.hostname`；不存在的项只报错，不中止其他写入。
+- 联想 ZUI 的“关于平板电脑 → 本机名称”读取 `Settings.System.key_device_major_name`，只写 `global device_name` 不会更新设置页面显示。
 - 开机完成并等 Settings 就绪后同步一次；修改 WSD 名称或打开开关时立即同步。
 - 修改后需重连一次 Wi‑Fi，DHCP 才会刷新；关闭开关不会恢复已改名称。
 - WSD 名称限 1～63 位 ASCII 字母、数字或连字符，且不能以连字符开头或结尾。
