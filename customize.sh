@@ -30,7 +30,8 @@ fi
 log_install INFO EXTRACT "开始解压模块文件"
 ui_print "- 正在解压模块文件"
 unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2
-unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'network_watch.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'LICENSE' 'NOTICE.md' 'sha256sum.txt' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'LICENSE' 'NOTICE.md' 'sha256sum.txt' -d "$MODPATH" >&2
+rm -f "$MODPATH/network_watch.sh"
 mkdir -p "$MODPATH/bin" "$MODPATH/webroot"
 unzip -o "$ZIPFILE" 'bin/*' 'webroot/*' 'licenses/*' -d "$MODPATH" >&2
 touch "$MODPATH/skip_mount"
@@ -154,7 +155,6 @@ set_perm "$MODPATH/control.sh" 0 0 0755
 set_perm "$MODPATH/action.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/hotinstall.sh" 0 0 0755
-set_perm "$MODPATH/network_watch.sh" 0 0 0755
 set_perm "$MODPATH/diagnose.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755
 
@@ -185,7 +185,6 @@ set_perm "$LIVE_MODPATH/bin/rpcd_winreg" 0 0 0755
   set_perm "$LIVE_MODPATH/action.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/service.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/hotinstall.sh" 0 0 0755
-  set_perm "$LIVE_MODPATH/network_watch.sh" 0 0 0755
   [ -f "$LIVE_MODPATH/bin/smbnotify.dex" ] && set_perm "$LIVE_MODPATH/bin/smbnotify.dex" 0 0 0644
   set_perm "$LIVE_MODPATH/diagnose.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/uninstall.sh" 0 0 0755
