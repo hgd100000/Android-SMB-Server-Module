@@ -71,22 +71,43 @@ pub fn prepare(rt: &Path, boot: &str) -> Result<bool> {
 }
 
 /// Keep raw child/process logs bounded as well. The module logger has its own
-/// rotation; this caps Samba stdout/stderr, wsdd2, diagnosis files and the
-/// previous module log so a failure storm cannot fill the data partition.
+/// rotation; this caps Samba stdout/stderr, wsdd2, diagnosis files and nested
+/// helper logs so a failure storm cannot fill the data partition.
+/// `module.log.1` is the intentionally retained previous generation. Crash
+/// artifacts under `log/cores/` are not text logs, so they are removed instead
+/// of being truncated.
 pub fn cap_runtime(rt: &Path) {
-    let Ok(entries) = fs::read_dir(rt.join("log")) else {
+    cap_log_tree(&rt.join("log"), false);
+}
+
+fn cap_log_tree(dir: &Path, in_cores: bool) {
+    let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if name == "module.log" || name == ".boot-id" {
-            continue;
-        }
         let path = entry.path();
         let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
-        if !meta.is_file() || meta.len() <= MAX_LOG_FILE_BYTES {
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.is_dir() {
+            cap_log_tree(&path, in_cores || name == "cores");
+            continue;
+        }
+        if !meta.is_file() {
+            continue;
+        }
+        if in_cores {
+            let _ = fs::remove_file(&path);
+            continue;
+        }
+        if name == "module.log" || name == "module.log.1" || name == ".boot-id" {
+            continue;
+        }
+        if meta.len() <= MAX_LOG_FILE_BYTES {
             continue;
         }
         if let Ok(file) = fs::OpenOptions::new().write(true).open(&path) {
@@ -145,7 +166,7 @@ mod tests {
         fs::remove_dir_all(p).unwrap();
     }
     #[test]
-    fn runtime_logs_are_capped_without_touching_current_module_log() {
+    fn runtime_logs_are_capped_without_touching_module_log_pair() {
         let p = dir("cap");
         fs::write(
             p.join("log/smbd.stderr.log"),
@@ -153,11 +174,35 @@ mod tests {
         )
         .unwrap();
         fs::write(p.join("log/module.log"), "current").unwrap();
-        fs::write(p.join("log/module.log.1"), "old").unwrap();
+        let rotated = vec![b'o'; (MAX_LOG_FILE_BYTES + 1) as usize];
+        fs::write(p.join("log/module.log.1"), &rotated).unwrap();
         cap_runtime(&p);
         assert_eq!(fs::metadata(p.join("log/smbd.stderr.log")).unwrap().len(), 0);
         assert_eq!(fs::read_to_string(p.join("log/module.log")).unwrap(), "current");
-        assert_eq!(fs::read_to_string(p.join("log/module.log.1")).unwrap(), "old");
+        assert_eq!(fs::metadata(p.join("log/module.log.1")).unwrap().len(), rotated.len() as u64);
+        fs::remove_dir_all(p).unwrap();
+    }
+
+    #[test]
+    fn nested_core_dumps_are_removed_without_following_symlinks() {
+        let p = dir("cores");
+        let core_dir = p.join("log/cores/smbd");
+        fs::create_dir_all(&core_dir).unwrap();
+        let core = core_dir.join("core.123");
+        fs::write(&core, vec![b'x'; 2048]).unwrap();
+        let outside = p.join("outside.txt");
+        fs::write(&outside, b"keep").unwrap();
+        let linked = core_dir.join("linked-core");
+        std::os::unix::fs::symlink(&outside, &linked).unwrap();
+        let other = p.join("log/other");
+        fs::create_dir_all(&other).unwrap();
+        let other_big = other.join("extra.log");
+        fs::write(&other_big, vec![b'y'; (MAX_LOG_FILE_BYTES + 1) as usize]).unwrap();
+        cap_runtime(&p);
+        assert!(!core.exists());
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "keep");
+        assert!(fs::symlink_metadata(&linked).unwrap().file_type().is_symlink());
+        assert_eq!(fs::metadata(&other_big).unwrap().len(), 0);
         fs::remove_dir_all(p).unwrap();
     }
 }

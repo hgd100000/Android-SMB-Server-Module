@@ -1214,12 +1214,21 @@ impl App {
             "log" => {
                 for n in [
                     "module.log",
+                    "module.log.1",
                     "smbd.log",
                     "log.smbd",
+                    "log.smbd.old",
+                    "log.rpcd_classic",
+                    "log.rpcd_lsad",
+                    "log.rpcd_winreg",
+                    "log.samba-dcerpcd",
                     "smbd.stderr.log",
                     "nmbd.log",
                     "nmbd.stdout.log",
                     "nmbd.stderr.log",
+                    "wsdd2.stdout.log",
+                    "wsdd2.stderr.log",
+                    "wsdlock.log",
                 ] {
                     println!("===== {n} =====");
                     let s = fs::read_to_string(self.rt.join("log").join(n)).unwrap_or_default();
