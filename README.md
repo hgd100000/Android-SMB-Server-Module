@@ -34,12 +34,12 @@
 
 本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
 
-## v1.5.1beta1（2026-12-24）主要改动
+## v1.5.1（待发布）主要改动
 
 - 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
 - 更新 GnuTLS 至 3.8.14、Nettle 至 4.0，并新增外部 Libtasn1 4.21.0 依赖；GMP 6.3.0 保持不变。GnuTLS 3.8.14 包含三项安全修复，六个 Samba 服务器 ELF 已重新编译并静态链接。
 - Rust 管理核心更新 libc 至 0.2.192（serde_json 保持 1.0.157），并同步 vendor；WebUI 无改动。
-- 测试版版本为 `v1.5.1beta1`（`versionCode 71`）；Rust 管理核心保持 `1.0.0`。
+- versionCode 71；Rust 管理核心保持 `1.0.0`。
 
 ## v1.5（2026-12-20）主要改动
 
@@ -59,31 +59,7 @@
 - 构建脚本统一记录实际编译参数，新增 Samba server-only 构建范围，wsdd2/smbwsdlock 启用 strip；Samba 固定 `/data/adb/android-smb-server` 前缀并规范化编译路径，六个服务器 ELF 已重新生成。
 - 模块版本调整为 `v1.4`（`versionCode 70`）；Rust 管理核心保持 `1.0.0`。
 
-## v1.3（2026-12-19）主要改动
-
-- 模块名称改为 `Android SMB Server`。
-- 模块 ID 改为 `android-smb-server`，运行时数据目录固定为 `/data/adb/android-smb-server`；模块路径、WebUI、Samba 运行时路径、通知和 WSD 标识均已与模块 ID 解耦。
-- 从旧 ID `smbdwebui` 更新时，新包会作为 `android-smb-server` 安装，不会自动替换或卸载旧模块，旧数据也不会自动迁移；具体步骤见“安装 → 从旧模块 ID 升级”。
-- Samba 已升级到安全更新版本 4.25.4 并重新编译，模块目录和默认日志目录改为运行时环境变量注入。
-- 设置和高级页面改为单列卡片布局，宽屏下沿用统一的 1040px 页面宽度，避免双列卡片高度不一致造成的错位。
-
-## v1.2（2026-12-19）主要改动
-
-- 支持 KernelSU 原生热安装：升级时先停止旧服务，模块目录切换后自动激活并验证，无需重启。
-- 首页移除单独的主共享地址，只保留每个共享卡片的“复制地址”；按钮右对齐，复制弹窗始终显示真实地址。
-- 首页隐私信息改为一个总控眼睛，统一显示或隐藏用户名和接口列表中的 IP；调整状态行标签与右侧值的对齐。
-- 模块卡片描述只保留状态、内网 IP 和认证模式，不再显示共享路径、共享名或用户名。
-- 修复不受 Samba 4.25 支持的 `SMB3_10` 协议配置；旧配置和旧备份自动迁移为 `SMB3_11`。
-
-## v1.1（2026-12-18）主要改动
-
-- 重写并优化 WebUI：四栏布局、首页精简、主题与语言移至更多、接口说明与帮助。
-- 首页支持主共享地址和每个已启用共享的地址复制（SMB／Windows），IP 与用户名默认隐藏。
-- 新增监听范围选择、配置备份与恢复（剪贴板 JSON 及校验）、实际配置文件路径提示。
-- 自动保存提示精简、成功提示自动消失；新增缺少密码提示，诊断信息补充 WSD／NetBIOS 状态和复制。
-- 修复 WebView 异步调用导致的状态读取失败，以及状态点、标签和开关对齐问题。
-
-完整历史及更早版本记录见 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md)。
+完整历史更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## NTLM 兼容性与安全范围
 
