@@ -30,10 +30,6 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品继续开发。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
-## 上游来源与署名
-
-本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的衍生作品，Git 历史保留上游原始提交、作者和许可证声明。原作者、代码基线、当前维护者和 GPLv3 义务见 [NOTICE.md](NOTICE.md)。本项目独立维护，不代表上游官方发布。
-
 ## v1.5.1（待发布）主要改动
 
 - 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
@@ -599,17 +595,11 @@ webui/                           WebUI 源码（Svelte 5 + Vite + TypeScript）
 
 ## 开发构建
 
-完整的环境准备、环境变量和逐步构建命令见 [BUILDING.md](BUILDING.md)。
+运行环境、依赖版本、构建和打包步骤见 [BUILDING.md](BUILDING.md)。WebUI 目标固定为 WebView 96（Chrome 96），不要手工编辑 `webroot/`。
 
-- WebUI 源码在 `webui/`，构建产物写入 `webroot/`，不要手工编辑 `webroot/`。目标固定为 WebView 96（Chrome 96），不生成旧 WebView 兼容包；`webroot/index.html` 带有旧 WebView 更新提示。
-- Samba 构建使用 NDK r30 / API 28。当前版本使用 Samba 4.25.4、GnuTLS 3.8.14、Nettle 4.0、Libtasn1 4.21.0、GMP 6.3.0；模块只打包 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad` 和 `rpcd_winreg`，测试用 `smbclient` 不打包。
-- 重新打包输出到 `dist/SMB-Server-V{当前版本}.zip` 及对应 `.sha256`，并生成 `dist/changelog.md`；ZIP 中的 `sha256sum.txt` 会重新生成并校验每个运行时文件。完整历史保留在 [CHANGELOG.md](CHANGELOG.md)；只生成当前版本发布日志可使用 `python scripts/package_module.py --changelog-only`。
+## 来源、许可与第三方组件
 
-## 许可与第三方组件
-
-本项目基于 GPLv3 的原上游项目。除第三方组件和文件内另有许可声明外，项目代码按 GPLv3 提供，见 [LICENSE](LICENSE)；上游 `native/smbctl/Cargo.toml` 保留 `GPL-3.0-or-later` 声明。Samba 使用 GPLv3-or-later／LGPLv3-or-later，具体适用条款以各组件为准。
-
-分发编译后的 Samba 二进制时，应一并提供其对应源码、修改内容和构建方式。第三方组件、许可证和源码位置见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [licenses/README.md](licenses/README.md)。源码仓库：https://github.com/hgd100000/Android-SMB-Server-Module。
+本项目是 [YAWAsau/Android-_SMB_For_KSU](https://github.com/YAWAsau/Android-_SMB_For_KSU) 的独立衍生作品，项目许可证为 GPLv3，全文见 [LICENSE](LICENSE)。上游来源与署名、第三方组件清单、许可证关系和源码位置见 [NOTICE.md](NOTICE.md)，许可证原文目录见 [licenses/README.md](licenses/README.md)。
 
 ## 问题反馈
 
