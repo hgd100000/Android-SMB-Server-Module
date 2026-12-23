@@ -26,7 +26,7 @@ assert server['success'] and client['success']
 assert client['binary_sha256'] == hashes['smbclient']
 assert all(server['binary_sha256'][n] == hashes[n] for n in names[1:])
 archives = [cache / f'samba-{version}.tar.gz']
-for name in ('gmp-6.3.0.tar.xz', 'nettle-3.10.2.tar.gz', 'gnutls-3.8.13.tar.xz', 'Parse-Yapp-1.21.tar.gz'):
+for name in ('gmp-6.3.0.tar.xz', 'nettle-4.0.tar.gz', 'libtasn1-4.21.0.tar.gz', 'gnutls-3.8.14.tar.xz', 'Parse-Yapp-1.21.tar.gz'):
     matches = [cache/name, cache/'deps'/name]
     archives.append(next(p for p in matches if p.exists()))
 manifest = {'samba_version': version, 'ndk': metadata['ndk'], 'ndk_revision': metadata['ndk_revision'], 'android_api': 28, 'abi': 'arm64-v8a',

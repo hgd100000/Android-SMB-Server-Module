@@ -98,6 +98,7 @@ Samba 交叉配置需要一台已通过 ADB 连接的 ARM64 设备；只用于�
 - 修改 `--nonshared-binary` 等 Samba 构建参数后，需要清理旧的 Waf 配置缓存（例如旧缓存中的 `.android-samba-server-configured` 标记），否则可能沿用旧目标
 - `nmbd` 的 Waf 目标名是 `nmbd`，输出路径为 `source3\nmbd\nmbd`
 - `nmbd` 必须静态链接；`patch-samba.py` 白名单和 `nmbd: socket dir = $RUNTIME/nmbd` 配置需要保留
+- 加密依赖（GMP、Nettle、Libtasn1、GnuTLS）的目录和版本由 `build-crypto.sh` 的版本标记管理；改动版本后会自动清理并重建 `android-prefix-r30-api28`，不要复用旧静态库。GnuTLS 3.8.14 起需要外部 Libtasn1，`patch-samba.py` 会在 Samba 的 GnuTLS 系统库检查中补上 `tasn1` 链接项
 
 ### 打包
 

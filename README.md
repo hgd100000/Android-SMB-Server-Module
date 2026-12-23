@@ -11,6 +11,9 @@
 - 上游项目：`YAWAsau/Android-_SMB_For_KSU`
 - 架构：`arm64-v8a`
 - Samba：`4.25.4`
+- GnuTLS：`3.8.14`
+- Nettle：`4.0`
+- Libtasn1：`4.21.0`
 - Samba 六个服务 ELF（`smbd`、`nmbd` 与四个 RPC 辅助程序）已使用 NDK r30、API 28 重建
 
 > **安全警告**：当前默认配置使用 Guest 匿名认证，并把整个内部存储 `/storage/emulated/0` 以读写方式共享。任何能访问手机局域网 IP 和 TCP 445 端口的设备，都可以读取、修改或删除内部存储中的文件。建议立即改用账号密码模式，并按需缩小共享范围。不要把 TCP 445 直接暴露到互联网。
@@ -34,6 +37,8 @@
 ## v1.5.1beta1（2026-12-24）主要改动
 
 - 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
+- 更新 GnuTLS 至 3.8.14、Nettle 至 4.0，并新增外部 Libtasn1 4.21.0 依赖；GMP 6.3.0 保持不变。GnuTLS 3.8.14 包含三项安全修复，六个 Samba 服务器 ELF 已重新编译并静态链接。
+- Rust 管理核心更新 libc 至 0.2.192（serde_json 保持 1.0.157），并同步 vendor；WebUI 无改动。
 - 测试版版本为 `v1.5.1beta1`（`versionCode 71`）；Rust 管理核心保持 `1.0.0`。
 
 ## v1.5（2026-12-20）主要改动
@@ -621,7 +626,7 @@ webui/                           WebUI 源码（Svelte 5 + Vite + TypeScript）
 完整的环境准备、环境变量和逐步构建命令见 [BUILDING.md](BUILDING.md)。
 
 - WebUI 源码在 `webui/`，构建产物写入 `webroot/`，不要手工编辑 `webroot/`。目标固定为 WebView 96（Chrome 96），不生成旧 WebView 兼容包；`webroot/index.html` 带有旧 WebView 更新提示。
-- Samba 构建使用 NDK r30 / API 28。当前版本使用 Samba 4.25.4；模块只打包 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad` 和 `rpcd_winreg`，测试用 `smbclient` 不打包。
+- Samba 构建使用 NDK r30 / API 28。当前版本使用 Samba 4.25.4、GnuTLS 3.8.14、Nettle 4.0、Libtasn1 4.21.0、GMP 6.3.0；模块只打包 `smbd`、`nmbd`、`samba-dcerpcd`、`rpcd_classic`、`rpcd_lsad` 和 `rpcd_winreg`，测试用 `smbclient` 不打包。
 - 重新打包输出到 `dist/SMB-Server-V{当前版本}.zip` 及对应 `.sha256`，并生成 `dist/changelog.md`；ZIP 中的 `sha256sum.txt` 会重新生成并校验每个运行时文件。完整历史保留在 [CHANGELOG.md](CHANGELOG.md)；只生成当前版本发布日志可使用 `python scripts/package_module.py --changelog-only`。
 
 ## 许可与第三方组件

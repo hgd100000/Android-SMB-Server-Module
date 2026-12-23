@@ -185,7 +185,7 @@ New-Item -ItemType Directory -Force -Path $DependencyKeyHome | Out-Null
 $DependencyKeyHomePosix = (ConvertTo-MsysPath $DependencyKeyHome)
 $DependencyKeyFile = Join-Path $Repo 'tools\samba_android\upstream-crypto-keys.asc'
 $DependencyKeyFilePosix = (ConvertTo-MsysPath $DependencyKeyFile)
-$DependencyFingerprints = @('343C2FF0FBEE5EC2EDBEF399F3599FF828C67298','5D46CB0F763405A7053556F47A75A648B3F9220C','E987AB7F7E89667776D05B3BB0E9DD20B29F1432')
+$DependencyFingerprints = @('343C2FF0FBEE5EC2EDBEF399F3599FF828C67298','5D46CB0F763405A7053556F47A75A648B3F9220C','E987AB7F7E89667776D05B3BB0E9DD20B29F1432','A3CC9C870B9D310ABAD4CF2F51722B08FE4745A2','B1D2BD1375BECB784CF4F8C4D73CF638C53C06BE')
 $SavedErrorPreference = $ErrorActionPreference
 try {
     $ErrorActionPreference = 'Continue'
@@ -208,8 +208,9 @@ foreach ($ExpectedFingerprint in $DependencyFingerprints) {
 }
 $Dependencies = @(
     @{ Name='gmp-6.3.0'; Archive='gmp-6.3.0.tar.xz'; Url='https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz'; SigUrl='https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz.sig'; Fingerprints=@('343C2FF0FBEE5EC2EDBEF399F3599FF828C67298'); Key='343C2FF0FBEE5EC2EDBEF399F3599FF828C67298' },
-    @{ Name='nettle-3.10.2'; Archive='nettle-3.10.2.tar.gz'; Url='https://ftp.gnu.org/gnu/nettle/nettle-3.10.2.tar.gz'; SigUrl='https://ftp.gnu.org/gnu/nettle/nettle-3.10.2.tar.gz.sig'; Fingerprints=@('343C2FF0FBEE5EC2EDBEF399F3599FF828C67298'); Key='343C2FF0FBEE5EC2EDBEF399F3599FF828C67298' },
-    @{ Name='gnutls-3.8.13'; Archive='gnutls-3.8.13.tar.xz'; Url='https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz'; SigUrl='https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz.sig'; Fingerprints=@('5D46CB0F763405A7053556F47A75A648B3F9220C','E987AB7F7E89667776D05B3BB0E9DD20B29F1432'); Key='5D46CB0F763405A7053556F47A75A648B3F9220C' }
+    @{ Name='nettle-4.0'; Archive='nettle-4.0.tar.gz'; Url='https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz'; SigUrl='https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz.sig'; Fingerprints=@('343C2FF0FBEE5EC2EDBEF399F3599FF828C67298'); Key='343C2FF0FBEE5EC2EDBEF399F3599FF828C67298' },
+    @{ Name='libtasn1-4.21.0'; Archive='libtasn1-4.21.0.tar.gz'; Url='https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz'; SigUrl='https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz.sig'; Fingerprints=@('A3CC9C870B9D310ABAD4CF2F51722B08FE4745A2','B1D2BD1375BECB784CF4F8C4D73CF638C53C06BE'); Key='B1D2BD1375BECB784CF4F8C4D73CF638C53C06BE' },
+    @{ Name='gnutls-3.8.14'; Archive='gnutls-3.8.14.tar.xz'; Url='https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz'; SigUrl='https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz.sig'; Fingerprints=@('5D46CB0F763405A7053556F47A75A648B3F9220C','E987AB7F7E89667776D05B3BB0E9DD20B29F1432'); Key='5D46CB0F763405A7053556F47A75A648B3F9220C' }
 )
 foreach ($Dependency in $Dependencies) {
     $ArchivePath = Join-Path $DepsRoot $Dependency.Archive

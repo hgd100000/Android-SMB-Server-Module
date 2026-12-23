@@ -26,12 +26,26 @@ SRC="$SAMBA_DEPS_SOURCE"
 
 mkdir -p "$SAMBA_PREFIX"
 mkdir -p "$SAMBA_OUT"
+CRYPTO_VERSIONS='gmp-6.3.0 nettle-4.0 libtasn1-4.21.0 gnutls-3.8.14'
+CRYPTO_STAMP="$SAMBA_PREFIX/.crypto-versions"
+if [ ! -f "$CRYPTO_STAMP" ] || [ "$(cat "$CRYPTO_STAMP")" != "$CRYPTO_VERSIONS" ]; then
+  rm -rf "$SAMBA_PREFIX"
+  mkdir -p "$SAMBA_PREFIX"
+fi
+printf '%s\n' "$CRYPTO_VERSIONS" > "$CRYPTO_STAMP"
 printf '%s\n' "$CFLAGS" > "$SAMBA_OUT/crypto-cflags.txt"
 printf '%s\n' "$LDFLAGS" > "$SAMBA_OUT/crypto-ldflags.txt"
+
+crypto_generated_newer() {
+  for file in aclocal.m4 configure Makefile.in config.h.in; do
+    if [ -f "$file" ]; then touch "$file"; fi
+  done
+}
 
 if [ ! -f "$SAMBA_PREFIX/lib/libgmp.a" ]; then
   cd "$SRC/gmp-6.3.0"
   if [ ! -f Makefile ]; then
+    crypto_generated_newer
     ./configure --host=aarch64-linux-android --prefix="$SAMBA_PREFIX" \
       --enable-static --disable-shared --with-pic
   fi
@@ -40,8 +54,9 @@ if [ ! -f "$SAMBA_PREFIX/lib/libgmp.a" ]; then
 fi
 
 if [ ! -f "$SAMBA_PREFIX/lib/libnettle.a" ] || [ ! -f "$SAMBA_PREFIX/lib/libhogweed.a" ]; then
-  cd "$SRC/nettle-3.10.2"
+  cd "$SRC/nettle-4.0"
   if [ ! -f Makefile ]; then
+    crypto_generated_newer
     ./configure --host=aarch64-linux-android --prefix="$SAMBA_PREFIX" \
       --enable-static --disable-shared --disable-documentation \
       --disable-openssl --with-pic
@@ -55,8 +70,21 @@ if [ ! -f "$SAMBA_PREFIX/lib/libnettle.a" ] || [ ! -f "$SAMBA_PREFIX/lib/libhogw
 fi
 
 if [ ! -f "$SAMBA_PREFIX/lib/libgnutls.a" ]; then
-  cd "$SRC/gnutls-3.8.13"
+  if [ ! -f "$SAMBA_PREFIX/lib/libtasn1.a" ]; then
+    cd "$SRC/libtasn1-4.21.0"
+    if [ ! -f Makefile ]; then
+      crypto_generated_newer
+      ./configure --host=aarch64-linux-android --prefix="$SAMBA_PREFIX" \
+        --enable-static --disable-shared --disable-doc \
+        --disable-gtk-doc --disable-valgrind-tests --with-pic
+    fi
+    make -j"$JOBS"
+    make install
+  fi
+  test -f "$SAMBA_PREFIX/lib/libtasn1.a"
+  cd "$SRC/gnutls-3.8.14"
   if [ ! -f .samba-configured ]; then
+    crypto_generated_newer
     CXX=false ./configure --host=aarch64-linux-android --prefix="$SAMBA_PREFIX" \
       --enable-static --disable-shared --disable-cxx --disable-doc \
       --disable-maintainer-mode --disable-dependency-tracking --disable-nls \
@@ -64,7 +92,7 @@ if [ ! -f "$SAMBA_PREFIX/lib/libgnutls.a" ]; then
       --disable-openssl-compatibility --without-p11-kit --without-tpm \
       --without-zlib --without-brotli --without-zstd \
       --with-system-priority-file=/data/adb/android-smb-server/etc/gnutls/config \
-      --with-included-libtasn1 --with-included-unistring
+      --with-included-unistring
     touch .samba-configured
   fi
   if [ -f libtool ]; then
@@ -80,5 +108,6 @@ fi
 test -f "$SAMBA_PREFIX/lib/libgmp.a"
 test -f "$SAMBA_PREFIX/lib/libnettle.a"
 test -f "$SAMBA_PREFIX/lib/libhogweed.a"
+test -f "$SAMBA_PREFIX/lib/libtasn1.a"
 test -f "$SAMBA_PREFIX/lib/libgnutls.a"
 "$PKG_CONFIG" --static --cflags --libs gnutls

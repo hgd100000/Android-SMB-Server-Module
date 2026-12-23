@@ -27,8 +27,9 @@
 | 组件 | 版本 | 许可证 | 源码归档 |
 |---|---|---|---|
 | GMP | 6.3.0 | LGPL-3.0-or-later 或 GPL-2.0-or-later | `build/upstream-source/gmp-6.3.0.tar.xz` |
-| Nettle | 3.10.2 | LGPL-3.0-or-later 或 GPL-2.0-or-later | `build/upstream-source/nettle-3.10.2.tar.gz` |
-| GnuTLS | 3.8.13 | LGPL-2.1-or-later | `build/upstream-source/gnutls-3.8.13.tar.xz` |
+| Nettle | 4.0 | LGPL-3.0-or-later 或 GPL-2.0-or-later | `build/upstream-source/nettle-4.0.tar.gz` |
+| Libtasn1 | 4.21.0 | LGPL-2.1-or-later | `build/upstream-source/libtasn1-4.21.0.tar.gz` |
+| GnuTLS | 3.8.14 | LGPL-2.1-or-later | `build/upstream-source/gnutls-3.8.14.tar.xz` |
 | Parse::Yapp | 1.21 | GNU GPL 或 Artistic License | `build/upstream-source/Parse-Yapp-1.21.tar.gz` |
 
 - GMP、Nettle、GnuTLS 的顶层许可证文件已提取到 `licenses/third-party/`。GnuTLS 源码同时包含其内部组件（如 minitasn1、libunistring）以及对应许可文件，详见源码归档和 `licenses/third-party/gnutls/`。

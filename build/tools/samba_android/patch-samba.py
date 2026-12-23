@@ -27,6 +27,17 @@ elif old in text:
 else:
     raise SystemExit(f"Expected Samba credential probe block was not found in {source}")
 
+# GnuTLS 3.8.14 links against external libtasn1. Samba's Waf check records only
+# the direct GnuTLS library, so include the required static libtasn1 as well.
+gnutls_wscript = Path(sys.argv[1]) / "wscript_configure_system_gnutls"
+gnutls_text = gnutls_wscript.read_text(encoding="utf-8")
+gnutls_anchor = "conf.SET_TARGET_TYPE('gnutls', 'SYSLIB')\n"
+gnutls_patch = gnutls_anchor + "\n# Android static build: GnuTLS 3.8.14 needs external libtasn1.\nconf.env.append_unique('LIB_GNUTLS', 'tasn1')\n"
+if gnutls_patch not in gnutls_text:
+    if gnutls_anchor not in gnutls_text:
+        raise SystemExit(f"Expected GnuTLS system library block was not found in {gnutls_wscript}")
+    gnutls_wscript.write_text(gnutls_text.replace(gnutls_anchor, gnutls_patch, 1), encoding="utf-8")
+
 # Host Heimdal code generators share replace.h with the Android target build.
 # Do not include Linux kernel headers when compiling these tools for MSYS.
 replace_header = Path(sys.argv[1]) / "lib" / "replace" / "replace.h"
