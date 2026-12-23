@@ -12,7 +12,7 @@
 - 本项目许可证：GNU GPL v3（根目录 `LICENSE`）
 - 上游代码基线：`086ab96de685faa2623ddeedc13512cd2751aed0`（v0.3.17 之后的 README 更新）
 - 当前独立维护：Neet（hgd100000）及贡献者
-- 主要修改：WebUI、管理核心、网络接口、配置备份、诊断和发布流程等，详见 [CHANGELOG.md](CHANGELOG.md)
+- 主要修改：WebUI、管理核心、网络接口、配置备份、诊断和发布流程等，详见源码仓库的 [CHANGELOG.md](https://github.com/hgd100000/Android-SMB-Server-Module/blob/main/CHANGELOG.md)
 
 原项目的提交历史、作者信息、版权和许可声明均保留在本仓库的 Git 历史及许可证文件中。上游 `v0.3.18` 尚未合并。
 

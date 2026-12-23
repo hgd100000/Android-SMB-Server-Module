@@ -575,10 +575,8 @@ diagnose.sh                      一键诊断
 uninstall.sh                     卸载清理
 module.prop                      模块信息
 sha256sum.txt                    发布包内文件哈希
-README.md                        用户使用说明
 NOTICE.md                        来源、许可证关系与第三方组件通知
 LICENSE                          GPLv3 许可证全文
-CHANGELOG.md                     完整版本历史
 licenses/                        第三方许可证原文（含 Rust 依赖的 licenses/third-party/rust/ 副本）
 bin/smbd                         Samba 服务器
 bin/nmbd                         NetBIOS 名称/浏览服务（可选）
@@ -596,6 +594,8 @@ webroot/runtime-config.js        安装时写入当前模块目录和数据目�
 ```
 
 `sha256sum.txt` 供人工或发布流程核对文件，目前安装脚本不会强制校验整包哈希。
+
+模块 ZIP 不包含用户 README 和完整 CHANGELOG；它们保留在源码仓库中。
 
 ## 开发构建
 

@@ -30,8 +30,7 @@ if '--changelog-only' in sys.argv[1:]:
 
 files = [root / name for name in (
     'module.prop', 'action.sh', 'control.sh', 'customize.sh', 'hotinstall.sh', 'diagnose.sh',
-    'network_watch.sh', 'service.sh', 'uninstall.sh', 'README.md', 'LICENSE',
-    'NOTICE.md', 'CHANGELOG.md'
+    'network_watch.sh', 'service.sh', 'uninstall.sh', 'LICENSE', 'NOTICE.md'
 )]
 for folder in ('bin', 'META-INF', 'webroot', 'licenses'):
     files.extend(p for p in (root / folder).rglob('*') if p.is_file())
