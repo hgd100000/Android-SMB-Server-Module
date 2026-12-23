@@ -33,6 +33,7 @@
 ## v1.5.1（待发布）主要改动
 
 - 移除已无调用方的 `network_watch.sh` 旧入口，监听器统一由 `smbctl watch` 管理。
+- 模块 ZIP 不再包含内部 `sha256sum.txt`，整包校验使用发布目录的 `.zip.sha256` 文件。
 - 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
 - 更新 GnuTLS 至 3.8.14、Nettle 至 4.0，并新增外部 Libtasn1 4.21.0 依赖；GMP 6.3.0 保持不变。GnuTLS 3.8.14 包含三项安全修复，六个 Samba 服务器 ELF 已重新编译并静态链接。
 - Rust 管理核心更新 libc 至 0.2.192（serde_json 保持 1.0.157），并同步 vendor；WebUI 无改动。
@@ -574,7 +575,6 @@ service.sh                       开机 boot 入口
 diagnose.sh                      一键诊断
 uninstall.sh                     卸载清理
 module.prop                      模块信息
-sha256sum.txt                    发布包内文件哈希
 NOTICE.md                        来源、许可证关系与第三方组件通知
 LICENSE                          GPLv3 许可证全文
 licenses/                        第三方许可证原文（含 Rust 依赖的 licenses/third-party/rust/ 副本）
@@ -593,7 +593,7 @@ webroot/                         WebUI
 webroot/runtime-config.js        安装时写入当前模块目录和数据目录
 ```
 
-`sha256sum.txt` 供人工或发布流程核对文件，目前安装脚本不会强制校验整包哈希。
+模块 ZIP 不再包含内部 `sha256sum.txt`；打包时生成的 `dist/SMB-Server-V{版本}.zip.sha256` 用于整包校验。
 
 模块 ZIP 不包含用户 README 和完整 CHANGELOG；它们保留在源码仓库中。
 

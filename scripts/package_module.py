@@ -38,7 +38,6 @@ files.sort()
 hashes = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' +
                  p.relative_to(root).as_posix() + '\n' for p in files)
 (root / 'sha256sum.txt').write_text(hashes, encoding='ascii', newline='\n')
-files.append(root / 'sha256sum.txt')
 target = destination / ('SMB-Server-V' + props['version'].lstrip('vV') + '.zip')
 with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
     for p in files:

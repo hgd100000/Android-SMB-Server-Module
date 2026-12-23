@@ -30,7 +30,7 @@ fi
 log_install INFO EXTRACT "开始解压模块文件"
 ui_print "- 正在解压模块文件"
 unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2
-unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'LICENSE' 'NOTICE.md' 'sha256sum.txt' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'LICENSE' 'NOTICE.md' -d "$MODPATH" >&2
 rm -f "$MODPATH/network_watch.sh"
 mkdir -p "$MODPATH/bin" "$MODPATH/webroot"
 unzip -o "$ZIPFILE" 'bin/*' 'webroot/*' 'licenses/*' -d "$MODPATH" >&2
