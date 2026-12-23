@@ -30,9 +30,9 @@ fi
 log_install INFO EXTRACT "开始解压模块文件"
 ui_print "- 正在解压模块文件"
 unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2
-unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'network_watch.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'README.md' 'sha256sum.txt' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'network_watch.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'LICENSE' 'NOTICE.md' 'sha256sum.txt' -d "$MODPATH" >&2
 mkdir -p "$MODPATH/bin" "$MODPATH/webroot"
-unzip -o "$ZIPFILE" 'bin/*' 'webroot/*' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" 'bin/*' 'webroot/*' 'licenses/*' -d "$MODPATH" >&2
 touch "$MODPATH/skip_mount"
 
 MODID="$(sed -n 's/^id=//p' "$MODPATH/module.prop" 2>/dev/null | tail -n 1)"
