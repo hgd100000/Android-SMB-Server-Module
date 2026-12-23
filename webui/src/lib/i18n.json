@@ -247,7 +247,8 @@
     "runtimeHint": "以下資料來自目前後端狀態。",
     "diagnosticsJsonHint": "後端回傳的完整狀態 JSON，適合排障和提交 Issue。",
     "copyFullJson": "複製完整 JSON",
-    "serviceControl": "服務控制"
+    "serviceControl": "服務控制",
+    "runtimeOverview": "運行概覽"
   },
   "zh-Hans": {
     "detecting": "检测中...",
@@ -497,7 +498,8 @@
     "runtimeHint": "以下数据来自当前后端状态。",
     "diagnosticsJsonHint": "后端返回的完整状态 JSON，适合排障和提交 Issue。",
     "copyFullJson": "复制完整 JSON",
-    "serviceControl": "服务控制"
+    "serviceControl": "服务控制",
+    "runtimeOverview": "运行概览"
   },
   "en": {
     "detecting": "Checking...",
@@ -747,6 +749,7 @@
     "runtimeHint": "The following details come from the current backend status.",
     "diagnosticsJsonHint": "Full backend status JSON for troubleshooting and issue reports.",
     "copyFullJson": "Copy full JSON",
-    "serviceControl": "Service control"
+    "serviceControl": "Service control",
+    "runtimeOverview": "Overview"
   }
 }

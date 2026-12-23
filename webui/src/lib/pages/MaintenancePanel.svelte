@@ -185,24 +185,25 @@
         </span>
       </div>
       <div class="runtime-dialog-body">
-        <div class="runtime-metrics">
-          <div class="runtime-metric">
-            <span class="runtime-metric-label">{$messages.serviceAddressLabel}</span>
-            <span class="runtime-metric-value mono">{$status?.addresses || '-'}</span>
+        <section class="runtime-group">
+          <h4 class="runtime-group-title">{$messages.runtimeOverview}</h4>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.serviceAddressLabel}</span></div>
+            <span class="row-value mono">{$status?.addresses || '-'}</span>
           </div>
-          <div class="runtime-metric">
-            <span class="runtime-metric-label">{$messages.port}</span>
-            <span class="runtime-metric-value mono">{$status?.port || '-'}</span>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.port}</span></div>
+            <span class="row-value mono">{$status?.port || '-'}</span>
           </div>
-          <div class="runtime-metric">
-            <span class="runtime-metric-label">{$messages.protocol}</span>
-            <span class="runtime-metric-value mono">{$status?.minProtocol || '-'} – {$status?.maxProtocol || '-'}</span>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.protocol}</span></div>
+            <span class="row-value mono">{$status?.minProtocol || '-'} – {$status?.maxProtocol || '-'}</span>
           </div>
-          <div class="runtime-metric">
-            <span class="runtime-metric-label">{$messages.listenScope}</span>
-            <span class="runtime-metric-value">{runtimeListenScope}</span>
+          <div class="row">
+            <div class="row-copy"><span class="row-title">{$messages.listenScope}</span></div>
+            <span class="row-value">{runtimeListenScope}</span>
           </div>
-        </div>
+        </section>
 
         <section class="runtime-group">
           <h4 class="runtime-group-title">{$messages.runtimeNetwork}</h4>
@@ -226,23 +227,22 @@
 
         <section class="runtime-group">
           <h4 class="runtime-group-title">{$messages.runtimeSharing}</h4>
-          <div class="row">
+          <div class="row runtime-share-row">
             <div class="row-copy"><span class="row-title">{$messages.shareLabel}</span></div>
-            <span class="row-value">{$messages.sharesEnabled} {runtimeShareActive}/{runtimeShareTotal}</span>
-          </div>
-          {#if runtimeShares.length}
-            <div class="runtime-share-list">
-              {#each runtimeShares as share, index (index)}
-                <div class="runtime-share-item">
-                  <span class="mono runtime-share-name">{share.name || '-'}</span>
-                  <span class="badge {share.enabled === '0' ? 'warn' : 'ok'}">
-                    {share.enabled === '0' ? $messages.shareDisabled : $messages.shareEnabled}
-                  </span>
-                  <span class="badge">{share.readOnly === '1' ? $messages.readOnlyValue : $messages.readWrite}</span>
-                </div>
-              {/each}
+            <div class="row-value runtime-share-value">
+              <span>{$messages.sharesEnabled} {runtimeShareActive}/{runtimeShareTotal}</span>
+              {#if runtimeShares.length}
+                {#each runtimeShares as share, index (index)}
+                  <div class="runtime-share-item">
+                    <span class="runtime-share-name mono">{share.name || '-'}</span>
+                    <span class="runtime-share-state">
+                      {share.enabled === '0' ? $messages.shareDisabled : $messages.shareEnabled} · {share.readOnly === '1' ? $messages.readOnlyValue : $messages.readWrite}
+                    </span>
+                  </div>
+                {/each}
+              {/if}
             </div>
-          {/if}
+          </div>
           <div class="row">
             <div class="row-copy"><span class="row-title">{$messages.auth}</span></div>
             <span class="row-value">{$status ? runtimeAuth : '-'}</span>
@@ -263,7 +263,7 @@
           <h4 class="runtime-group-title">{$messages.runtimeDiscovery}</h4>
           <div class="row">
             <div class="row-copy"><span class="row-title">{$messages.wsdLabel}</span></div>
-            <span class="badge {$status?.wsdRunning ? 'ok' : 'warn'}">
+            <span class="row-value">
               {$status?.wsdEnabled === false ? $messages.shareDisabled : $status?.wsdRunning ? $messages.running : $messages.stopped}
             </span>
           </div>
@@ -273,13 +273,13 @@
           </div>
           <div class="row">
             <div class="row-copy"><span class="row-title">{$messages.wsdLockLabel}</span></div>
-            <span class="badge {$status?.wsdLockRunning ? 'ok' : 'warn'}">
+            <span class="row-value">
               {$status?.wsdLockRunning ? $messages.running : $messages.stopped}
             </span>
           </div>
           <div class="row">
             <div class="row-copy"><span class="row-title">{$messages.netbiosLabel}</span></div>
-            <span class="badge {$status?.netbiosRunning ? 'ok' : 'warn'}">
+            <span class="row-value">
               {$status?.netbiosEnabled === false ? $messages.shareDisabled : $status?.netbiosRunning ? $messages.running : $messages.stopped}
             </span>
           </div>
