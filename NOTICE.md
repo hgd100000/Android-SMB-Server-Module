@@ -73,7 +73,7 @@
 | version_check | 0.9.5 | MIT/Apache-2.0 |
 | zmij | 1.0.23 | MIT |
 
-Rust 依赖的许可证文件保留在 `native/smbctl/vendor/<crate>/` 中，并已随模块 ZIP 一并提供。
+Rust 依赖的许可证文件在源码中保留于 `native/smbctl/vendor/<crate>/`；模块 ZIP 中的副本集中放在 `licenses/third-party/rust/<crate>/`。
 
 ## 6. WSD 发现组件
 

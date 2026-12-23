@@ -575,6 +575,11 @@ diagnose.sh                      一键诊断
 uninstall.sh                     卸载清理
 module.prop                      模块信息
 sha256sum.txt                    发布包内文件哈希
+README.md                        用户使用说明
+NOTICE.md                        来源、许可证关系与第三方组件通知
+LICENSE                          GPLv3 许可证全文
+CHANGELOG.md                     完整版本历史
+licenses/                        第三方许可证原文（含 Rust 依赖的 licenses/third-party/rust/ 副本）
 bin/smbd                         Samba 服务器
 bin/nmbd                         NetBIOS 名称/浏览服务（可选）
 bin/samba-dcerpcd                RPC 服务调度
@@ -588,14 +593,13 @@ bin/smbwsdlock                   原生 Wi‑Fi 多播锁辅助进程（Android 
 bin/smbwsdlock.dex               Wi‑Fi 多播锁 Java 回退 Dex（Android 9）
 webroot/                         WebUI
 webroot/runtime-config.js        安装时写入当前模块目录和数据目录
-webui/                           WebUI 源码（Svelte 5 + Vite + TypeScript）
 ```
 
 `sha256sum.txt` 供人工或发布流程核对文件，目前安装脚本不会强制校验整包哈希。
 
 ## 开发构建
 
-运行环境、依赖版本、构建和打包步骤见 [BUILDING.md](BUILDING.md)。WebUI 目标固定为 WebView 96（Chrome 96），不要手工编辑 `webroot/`。
+WebUI 源码在仓库 `webui/`（Svelte 5 + Vite + TypeScript），构建产物写入 `webroot/`；不要手工编辑 `webroot/`。运行环境、依赖版本、构建和打包步骤见 [BUILDING.md](BUILDING.md)。WebUI 目标固定为 WebView 96（Chrome 96）。
 
 ## 来源、许可与第三方组件
 

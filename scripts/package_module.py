@@ -35,10 +35,6 @@ files = [root / name for name in (
 )]
 for folder in ('bin', 'META-INF', 'webroot', 'licenses'):
     files.extend(p for p in (root / folder).rglob('*') if p.is_file())
-files.extend(
-    p for p in (root / 'native' / 'smbctl' / 'vendor').rglob('*')
-    if p.is_file() and p.name.upper().startswith(('LICENSE', 'COPYING', 'UNLICENSE'))
-)
 files.sort()
 hashes = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' +
                  p.relative_to(root).as_posix() + '\n' for p in files)

@@ -12,7 +12,8 @@
 - `third-party/svelte/`：Svelte 5.62.0 的 MIT 许可证。
 - `third-party/clsx/`：clsx 2.1.1 的 MIT 许可证。
 - `third-party/esm-env/`：esm-env 1.2.2 的 MIT 许可证。
+- `third-party/rust/`：Rust 依赖的许可证副本，由 `native/smbctl/vendor/<crate>/` 提取。
 
-Rust 依赖的许可证文件保留在 `native/smbctl/vendor/<crate>/`；项目根许可证为 `../LICENSE`。
+Rust 依赖的许可证文件在源码中保留在 `native/smbctl/vendor/<crate>/`，模块 ZIP 中统一位于 `licenses/third-party/rust/`；项目根许可证为 `../LICENSE`。
 
 这些文本从对应的上游源码归档提取，未修改其内容。若文本与组件源码内声明不一致，以组件源码内的许可证声明为准。
