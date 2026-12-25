@@ -54,12 +54,13 @@
 | Crate | 版本 | 许可证 |
 |---|---|---|
 | libc | 0.2.192 | MIT OR Apache-2.0 |
-| md4 | 0.10.2 | MIT OR Apache-2.0 |
+| md4 | 0.11.0 | MIT OR Apache-2.0 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
-| block-buffer | 0.10.4 | MIT OR Apache-2.0 |
-| crypto-common | 0.1.7 | MIT OR Apache-2.0 |
-| digest | 0.10.7 | MIT OR Apache-2.0 |
-| generic-array | 0.14.7 | MIT |
+| block-buffer | 0.12.3 | MIT OR Apache-2.0 |
+| const-oid | 0.10.3 | MIT OR Apache-2.0 |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 |
+| digest | 0.11.3 | MIT OR Apache-2.0 |
+| hybrid-array | 0.4.16 | MIT OR Apache-2.0 |
 | itoa | 1.0.18 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
@@ -70,7 +71,6 @@
 | syn | 3.0.3 | MIT OR Apache-2.0 |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.24 | (MIT OR Apache-2.0) AND Unicode-3.0 |
-| version_check | 0.9.5 | MIT/Apache-2.0 |
 | zmij | 1.0.23 | MIT |
 
 Rust 依赖的许可证文件在源码中保留于 `native/smbctl/vendor/<crate>/`；模块 ZIP 中的副本集中放在 `licenses/third-party/rust/<crate>/`。

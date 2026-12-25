@@ -10,29 +10,29 @@
 
   type OutputKind = 'log' | 'config' | 'diagnostics';
 
-  let outputOpen = false;
-  let outputKind: OutputKind | null = null;
-  let outputTitle = '';
-  let outputText = '';
-  let outputLoading: OutputKind | null = null;
-  let forceConfirmOpen = false;
-  let runtimeOpen = false;
+  let outputOpen = $state(false);
+  let outputKind = $state<OutputKind | null>(null);
+  let outputTitle = $state('');
+  let outputText = $state('');
+  let outputLoading = $state<OutputKind | null>(null);
+  let forceConfirmOpen = $state(false);
+  let runtimeOpen = $state(false);
 
-  $: busy = $action !== null || outputLoading !== null;
-  $: runtimeListenScope = $status?.bindInterfaces === '1'
+  let busy = $derived($action !== null || outputLoading !== null);
+  let runtimeListenScope = $derived($status?.bindInterfaces === '1'
     ? $messages.listenTrusted
-    : $messages.listenAll;
-  $: runtimeInterfaces = ($status?.interfaceDetails ?? [])
+    : $messages.listenAll);
+  let runtimeInterfaces = $derived(($status?.interfaceDetails ?? [])
     .filter(item => item.included !== false)
-    .map(item => `${item.name} · ${item.address}`);
-  $: runtimeNetworkWatch = $status?.networkWatchMode === 'rust-rtnetlink-inotify-pidfd'
+    .map(item => `${item.name} · ${item.address}`));
+  let runtimeNetworkWatch = $derived($status?.networkWatchMode === 'rust-rtnetlink-inotify-pidfd'
     ? 'rtnetlink + inotify + pidfd'
-    : ($status?.networkWatchMode || '-');
-  $: runtimeShares = $status?.shares ?? [];
-  $: runtimeShareTotal = $status?.shareCount ?? runtimeShares.length;
-  $: runtimeShareActive = $status?.activeShareCount
-    ?? runtimeShares.filter(share => share.enabled !== '0').length;
-  $: runtimeAuth = $status?.authMode === 'user' ? $messages.authUserValue : $messages.authGuest;
+    : ($status?.networkWatchMode || '-'));
+  let runtimeShares = $derived($status?.shares ?? []);
+  let runtimeShareTotal = $derived($status?.shareCount ?? runtimeShares.length);
+  let runtimeShareActive = $derived($status?.activeShareCount
+    ?? runtimeShares.filter(share => share.enabled !== '0').length);
+  let runtimeAuth = $derived($status?.authMode === 'user' ? $messages.authUserValue : $messages.authGuest);
 
   async function showOutput(kind: OutputKind) {
     if (outputLoading) return;

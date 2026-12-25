@@ -1,14 +1,16 @@
 """Run against a staged module on an explicitly selected spare device (port 1445).
 Never install over the active module. Test files stay under /data/local/tmp/smb-rust-test.
 """
-import argparse, concurrent.futures, json, shlex, subprocess, time
+import argparse, concurrent.futures, json, os, shlex, subprocess, time
 from pathlib import Path
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--serial', required=True)
 parser.add_argument('--output', required=True)
+parser.add_argument('--smbclient', default=os.environ.get('SMBCLIENT', 'smbclient'))
 args=parser.parse_args()
 base='/data/local/tmp/smb-rust-test'
+smbclient=shlex.quote(args.smbclient)
 ctl=f'ANDROID_SMB_DATA={base}/data {base}/module/bin/smbctl'
 results={}
 def shell(cmd, ok=True):
@@ -42,7 +44,7 @@ try:
     results['serialized_concurrent_updates']=True
     call('start');assert status()['running']
     shell(f'echo rust-smb-roundtrip > {base}/payload')
-    shell(f'/data/backup_tools/smbclient //127.0.0.1/RustTest -p 1445 -N -c '+shlex.quote(f'put {base}/payload test.bin; get test.bin {base}/received; del test.bin'))
+    shell(f'{smbclient} //127.0.0.1/RustTest -p 1445 -N -c '+shlex.quote(f'put {base}/payload test.bin; get test.bin {base}/received; del test.bin'))
     assert shell(f'cat {base}/received').stdout.strip()=='rust-smb-roundtrip'
     results['guest_upload_download']=True
     shell(f'nohup env {ctl} watch > {base}/watch.log 2>&1 </dev/null &')
@@ -66,8 +68,8 @@ try:
     a=ticks();time.sleep(5);b=ticks();results['idle_cpu_ticks_5s']=[a,b];assert a==b
     call('set_password_hex','rust-test-pass'.encode().hex())
     call('save_restart','AUTH_MODE=user','SMB_USERNAME=rusttest')
-    shell(f'/data/backup_tools/smbclient //127.0.0.1/RustChanged -p 1445 -U rusttest%rust-test-pass -c ls')
-    denied=shell(f'/data/backup_tools/smbclient //127.0.0.1/RustChanged -p 1445 -U rusttest%wrong -c ls',ok=False)
+    shell(f'{smbclient} //127.0.0.1/RustChanged -p 1445 -U rusttest%rust-test-pass -c ls')
+    denied=shell(f'{smbclient} //127.0.0.1/RustChanged -p 1445 -U rusttest%wrong -c ls',ok=False)
     assert denied.returncode
     results['user_auth_and_reject_wrong_password']=True
     call('stop');time.sleep(.5);assert not status()['processRunning']

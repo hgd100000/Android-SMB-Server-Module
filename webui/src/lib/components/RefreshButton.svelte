@@ -1,7 +1,13 @@
 <script lang="ts">
-  export let label: string;
-  export let busy = false;
-  export let onactivate: () => void;
+  let {
+    label,
+    busy = false,
+    onactivate,
+  }: {
+    label: string;
+    busy?: boolean;
+    onactivate: () => void;
+  } = $props();
 </script>
 
 <button
@@ -23,7 +29,7 @@
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
-    class:spinning={busy}
+    class={{ spinning: busy }}
   >
     <path d="M20 11a8 8 0 0 0-14.9-3"></path>
     <path d="M4 4v4h4"></path>

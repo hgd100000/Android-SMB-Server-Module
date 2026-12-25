@@ -11,34 +11,34 @@
   import { activeTab } from '../stores/ui';
   import type { ShareStatus, Status } from '../types';
 
-  let privacyVisible = false;
-  let refreshingInterfaces = false;
-  let copyTarget: {
+  let privacyVisible = $state(false);
+  let refreshingInterfaces = $state(false);
+  let copyTarget = $state<{
     name: string;
     smb: string[];
     windows: string[];
     deviceSmb: string;
     deviceWindows: string;
-  } | null = null;
+  } | null>(null);
 
-  $: current = $status;
-  $: busy = $action !== null;
-  $: active = !!current && (current.running || current.waitingNetwork || current.waitingStorage);
-  $: shareList = shareListFrom(current);
-  $: activeShareCount = current?.activeShareCount
-    ?? shareList.filter(share => share.enabled !== '0').length;
-  $: shareCount = current?.shareCount ?? shareList.length;
-  $: interfaceItems = (current?.interfaceDetails ?? []).filter(item => item.included !== false);
-  $: interfaceEntries = interfaceItems.map(item => ({
+  let current = $derived($status);
+  let busy = $derived($action !== null);
+  let active = $derived(!!current && (current.running || current.waitingNetwork || current.waitingStorage));
+  let shareList = $derived(shareListFrom(current));
+  let activeShareCount = $derived(current?.activeShareCount
+    ?? shareList.filter(share => share.enabled !== '0').length);
+  let shareCount = $derived(current?.shareCount ?? shareList.length);
+  let interfaceItems = $derived((current?.interfaceDetails ?? []).filter(item => item.included !== false));
+  let interfaceEntries = $derived(interfaceItems.map(item => ({
     name: item.name,
     detail: privacyVisible ? item.address : maskIps(item.address),
-  }));
-  $: authText = current
+  })));
+  let authText = $derived(current
     ? (current.authMode === 'user' ? $messages.authUserValue : $messages.authGuest)
-    : '';
-  $: listenScopeText = current
+    : '');
+  let listenScopeText = $derived(current
     ? (current.bindInterfaces === '1' ? $messages.listenTrusted : $messages.listenAll)
-    : '-';
+    : '-');
 
   function shareListFrom(value: Status | null): ShareStatus[] {
     if (!value) return [];

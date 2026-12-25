@@ -11,10 +11,10 @@
 
   const fallbackConfigPath = `${window.__ANDROID_SMB_DATA_DIR__ ?? '/data/adb/android-smb-server'}/config.conf`;
 
-  let busy = false;
-  let importOpen = false;
-  let importText = '';
-  let importError = '';
+  let busy = $state(false);
+  let importOpen = $state(false);
+  let importText = $state('');
+  let importError = $state('');
 
   function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);

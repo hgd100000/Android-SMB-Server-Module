@@ -30,7 +30,13 @@ pub fn nt_hash(hex: &str) -> Result<String> {
         return Err("密码中不支持 NUL 字符".into());
     }
     let utf16: Vec<u8> = password.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    Ok(format!("{:X}", Md4::digest(&utf16)))
+    let digest = Md4::digest(&utf16);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write;
+        let _ = write!(out, "{byte:02X}");
+    }
+    Ok(out)
 }
 #[cfg(test)]
 mod tests {

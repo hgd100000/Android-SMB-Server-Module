@@ -26,18 +26,18 @@
   const protocolOptions = protocols.map(protocol => ({ value: protocol, label: protocol }));
   const maxProtocolOptions = maxProtocols.map(protocol => ({ value: protocol, label: protocol }));
 
-  let helpOpen = false;
-  let refreshingInterfaces = false;
+  let helpOpen = $state(false);
+  let refreshingInterfaces = $state(false);
 
-  $: current = $config;
-  $: networkMode = !current
+  let current = $derived($config);
+  let networkMode = $derived(!current
     ? 'lan'
     : current.BIND_INTERFACES !== '1'
       ? 'all'
       : current.INTERFACES_AUTO === '1'
         ? 'lan'
-        : 'custom';
-  $: trustedInterfaces = $status?.interfaceDetails?.length
+        : 'custom');
+  let trustedInterfaces = $derived($status?.interfaceDetails?.length
     ? $status.interfaceDetails
       .filter(item => item.kind !== 'loopback')
       .map(item => ({
@@ -45,14 +45,14 @@
         cidr: item.address,
         address: item.address.split('/')[0],
       }))
-    : parseTrustedInterfaces($status?.trustedLanInterfaces);
-  $: networkEntries = trustedInterfaces.map(iface => ({
+    : parseTrustedInterfaces($status?.trustedLanInterfaces));
+  let networkEntries = $derived(trustedInterfaces.map(iface => ({
     name: iface.name,
     detail: iface.cidr,
-  }));
-  $: extraTokens = splitTokens(current?.EXTRA_INTERFACES ?? '');
-  $: listeningAddresses = formatAddresses($status?.interfaces);
-  $: hasSelectedInterface = trustedInterfaces.some(item => interfaceSelected(item.name, item.cidr, item.address, extraTokens));
+  })));
+  let extraTokens = $derived(splitTokens(current?.EXTRA_INTERFACES ?? ''));
+  let listeningAddresses = $derived(formatAddresses($status?.interfaces));
+  let hasSelectedInterface = $derived(trustedInterfaces.some(item => interfaceSelected(item.name, item.cidr, item.address, extraTokens)));
 
   onMount(() => {
     void loadConfig();
@@ -269,8 +269,7 @@
           <div class="access-mode" role="radiogroup" aria-label={$messages.networkAccessQuestion}>
             <button
               type="button"
-              class="access-option"
-              class:active={networkMode === 'lan'}
+              class={['access-option', { active: networkMode === 'lan' }]}
               role="radio"
               aria-checked={networkMode === 'lan'}
               onclick={() => setNetworkMode('lan')}
@@ -283,8 +282,7 @@
             </button>
             <button
               type="button"
-              class="access-option"
-              class:active={networkMode === 'all'}
+              class={['access-option', { active: networkMode === 'all' }]}
               role="radio"
               aria-checked={networkMode === 'all'}
               onclick={() => setNetworkMode('all')}
@@ -297,8 +295,7 @@
             </button>
             <button
               type="button"
-              class="access-option"
-              class:active={networkMode === 'custom'}
+              class={['access-option', { active: networkMode === 'custom' }]}
               role="radio"
               aria-checked={networkMode === 'custom'}
               onclick={() => setNetworkMode('custom')}

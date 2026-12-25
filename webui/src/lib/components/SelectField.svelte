@@ -3,25 +3,33 @@
 
   type SelectOption = { value: string; label: string };
 
-  export let label: string;
-  export let value: string;
-  export let options: SelectOption[];
-  export let onchange: (value: string) => void;
-  export let disabled = false;
+  let {
+    label,
+    value,
+    options,
+    onchange,
+    disabled = false,
+  }: {
+    label: string;
+    value: string;
+    options: SelectOption[];
+    onchange: (value: string) => void;
+    disabled?: boolean;
+  } = $props();
 
-  let root: HTMLDivElement;
-  let trigger: HTMLButtonElement;
-  let menu: HTMLDivElement | null = null;
-  let open = false;
-  let activeIndex = 0;
-  let menuLeft = 0;
-  let menuTop: number | null = null;
-  let menuBottom: number | null = null;
-  let menuWidth = 0;
-  let menuMaxHeight = 280;
+  let root = $state<HTMLDivElement>();
+  let trigger = $state<HTMLButtonElement>();
+  let menu = $state<HTMLDivElement | null>(null);
+  let open = $state(false);
+  let activeIndex = $state(0);
+  let menuLeft = $state(0);
+  let menuTop = $state<number | null>(null);
+  let menuBottom = $state<number | null>(null);
+  let menuWidth = $state(0);
+  let menuMaxHeight = $state(280);
 
-  $: selectedIndex = Math.max(0, options.findIndex(option => option.value === value));
-  $: selectedLabel = options.find(option => option.value === value)?.label ?? '';
+  let selectedIndex = $derived(Math.max(0, options.findIndex(option => option.value === value)));
+  let selectedLabel = $derived(options.find(option => option.value === value)?.label ?? '');
 
   function focusOption(index: number) {
     if (!options.length || !menu) return;
@@ -37,7 +45,7 @@
   }
 
   async function openMenu() {
-    if (disabled || open || !options.length) return;
+    if (disabled || open || !options.length || !trigger) return;
     const rect = trigger.getBoundingClientRect();
     const margin = 8;
     const estimatedHeight = Math.min(280, options.length * 48 + 8);
@@ -162,8 +170,7 @@
       {#each options as option, index (option.value)}
         <button
           type="button"
-          class="select-option"
-          class:selected={option.value === value}
+          class={['select-option', { selected: option.value === value }]}
           role="option"
           aria-selected={option.value === value}
           tabindex="-1"

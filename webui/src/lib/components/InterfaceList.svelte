@@ -2,12 +2,17 @@
   import { onMount, tick } from 'svelte';
 
   type InterfaceEntry = { name: string; detail: string };
-  export let entries: InterfaceEntry[] = [];
-  export let align: 'start' | 'end' = 'start';
+  let {
+    entries = [],
+    align = 'start',
+  }: {
+    entries?: InterfaceEntry[];
+    align?: 'start' | 'end';
+  } = $props();
 
-  let container: HTMLDivElement;
-  let measure: HTMLDivElement;
-  let stacked = false;
+  let container = $state<HTMLDivElement>();
+  let measure = $state<HTMLDivElement>();
+  let stacked = $state(false);
 
   function updateLayout() {
     if (!container || !measure || !entries.length) {
@@ -19,7 +24,10 @@
     stacked = needed > available + 1;
   }
 
-  $: entries, tick().then(updateLayout);
+  $effect(() => {
+    void entries;
+    void tick().then(updateLayout);
+  });
 
   onMount(() => {
     const observer = new ResizeObserver(updateLayout);
@@ -29,7 +37,7 @@
   });
 </script>
 
-<div class="interface-layout" class:align-end={align === 'end'} bind:this={container}>
+<div class={['interface-layout', { 'align-end': align === 'end' }]} bind:this={container}>
   <div class="interface-measure" bind:this={measure} aria-hidden="true">
     {#each entries as entry (entry.name + ' ' + entry.detail)}
       <span class="interface-entry">
@@ -39,7 +47,7 @@
       </span>
     {/each}
   </div>
-  <div class="interface-list" class:stacked>
+  <div class={['interface-list', { stacked }]}>
     {#each entries as entry (entry.name + ' ' + entry.detail)}
       <span class="interface-entry">
         <span class="interface-name">{entry.name}</span>

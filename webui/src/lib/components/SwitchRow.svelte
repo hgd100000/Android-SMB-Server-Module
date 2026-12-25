@@ -1,16 +1,24 @@
 <script lang="ts">
-  export let label: string;
-  export let description = '';
-  export let checked: boolean;
-  export let onchange: (value: boolean) => void;
-  export let disabled = false;
+  let {
+    label,
+    description = '',
+    checked,
+    onchange,
+    disabled = false,
+  }: {
+    label: string;
+    description?: string;
+    checked: boolean;
+    onchange: (value: boolean) => void;
+    disabled?: boolean;
+  } = $props();
 
   function handleChange(event: Event) {
     onchange((event.currentTarget as HTMLInputElement).checked);
   }
 </script>
 
-<label class="switch-row" class:disabled>
+<label class={['switch-row', { disabled }]}>
   <span class="switch-copy">
     <span class="switch-label">{label}</span>
     {#if description}<span class="switch-desc">{description}</span>{/if}

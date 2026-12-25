@@ -21,22 +21,19 @@
     logo: 'M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
   };
 
-  let mainElement: HTMLElement;
-  let title = '';
-  let active = false;
-  let switchOn = false;
+  let mainElement = $state<HTMLElement>();
 
-  $: title = $activeTab === 'status'
+  let title = $derived($activeTab === 'status'
     ? $messages.tabStatus
     : $activeTab === 'settings'
       ? $messages.tabSettings
       : $activeTab === 'advanced'
         ? $messages.tabAdvanced
-        : $messages.tabMore;
+        : $messages.tabMore);
 
-  $: active = !!$status
-    && Boolean($status.running || $status.waitingNetwork || $status.waitingStorage);
-  $: switchOn = active || $action === 'start' || $action === 'restart';
+  let active = $derived(!!$status
+    && Boolean($status.running || $status.waitingNetwork || $status.waitingStorage));
+  let switchOn = $derived(active || $action === 'start' || $action === 'restart');
 
   const tabOrder: Tab[] = ['status', 'settings', 'advanced', 'more'];
 
@@ -47,7 +44,7 @@
     return icons.more;
   }
 
-  $: navItems = tabOrder.map(tab => ({
+  let navItems = $derived(tabOrder.map(tab => ({
     tab,
     label: tab === 'status'
       ? $messages.navStatus
@@ -57,7 +54,7 @@
           ? $messages.navAdvanced
           : $messages.navMore,
     icon: iconFor(tab),
-  }));
+  })));
 
   async function selectTab(tab: Tab) {
     if ($activeTab === tab) return;
@@ -125,8 +122,7 @@
         </div>
       </div>
       <button
-        class="state-chip state-toggle tone-{$serviceState.tone}"
-        class:on={switchOn}
+        class={['state-chip', 'state-toggle', `tone-${$serviceState.tone}`, { on: switchOn }]}
         role="switch"
         aria-checked={switchOn}
         aria-label={$messages.serviceToggle}
@@ -160,8 +156,7 @@
     <div class="bottom-nav__inner">
       {#each navItems as item (item.tab)}
         <button
-          class="nav-item"
-          class:active={$activeTab === item.tab}
+          class={['nav-item', { active: $activeTab === item.tab }]}
           aria-current={$activeTab === item.tab ? 'page' : undefined}
           onclick={() => selectTab(item.tab)}
         >

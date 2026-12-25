@@ -24,12 +24,11 @@
   } from '../stores/config';
   import type { ShareEditor } from '../types';
 
-  let passwordDraft = '';
-  let passwordFocused = false;
-  let passwordApplying = false;
+  let passwordDraft = $state('');
+  let passwordFocused = $state(false);
+  let passwordApplying = $state(false);
 
-  $: current = $config;
-  $: passwordSet = !!$status?.passwordSet;
+  let passwordSet = $derived(!!$status?.passwordSet);
 
   onMount(() => {
     void loadConfig();

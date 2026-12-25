@@ -1,3 +1,12 @@
+# v1.5.3beta1（2026-12-26）
+
+- WebUI 迁移至 Svelte 5 runes 语法，清理全部 24 个 legacy 警告（`svelte-check` 0 errors / 0 warnings）。
+- 拆分 `smbctl` 的 `main.rs`，将发现服务、配置模板渲染与状态/卡片生成分别独立为 `discovery.rs`、`smbconf.rs` 和 `status.rs`。
+- Rust 管理核心更新 `md4` 至 `0.11.0`（同步 `digest 0.11.3`、`block-buffer 0.12.3`、`crypto-common 0.2.2`、`const-oid 0.10.3`、`hybrid-array 0.4.16`，移除 `generic-array` 与 `version_check`），并同步 `vendor/`、`licenses/third-party/rust/` 与 `NOTICE.md`。
+- `native/test_android.py` 的 `smbclient` 路径改为可通过 `--smbclient` 参数或 `SMBCLIENT` 环境变量指定。
+- 本地便携构建脚本 `build-samba-portable.ps1` 的 `-BuildScope` 支持 `server`。
+- 测试版沿用 `versionCode 73`。
+
 # v1.5.2（2026-12-25）
 
 - 优化 `smbctl` 运行期开销：`App::log()` 仅在日志轮转时扫描日志目录，日常上限检查继续由监听器每 30 秒执行一次。

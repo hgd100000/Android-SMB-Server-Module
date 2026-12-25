@@ -26,18 +26,15 @@
   {:else}
     <div class="theme-options">
       <button
-        class="theme-option"
-        class:active={$themeManual === 'light'}
+        class={['theme-option', { active: $themeManual === 'light' }]}
         onclick={() => setThemeManual('light')}
       >{$messages.themeLight}</button>
       <button
-        class="theme-option"
-        class:active={$themeManual === 'dark'}
+        class={['theme-option', { active: $themeManual === 'dark' }]}
         onclick={() => setThemeManual('dark')}
       >{$messages.themeDark}</button>
       <button
-        class="theme-option"
-        class:active={$themeManual === 'oled'}
+        class={['theme-option', { active: $themeManual === 'oled' }]}
         onclick={() => setThemeManual('oled')}
       >{$messages.themeOled}</button>
     </div>

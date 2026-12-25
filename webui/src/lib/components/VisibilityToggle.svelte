@@ -1,8 +1,15 @@
 <script lang="ts">
-  export let visible: boolean;
-  export let showLabel: string;
-  export let hideLabel: string;
-  export let onchange: (visible: boolean) => void;
+  let {
+    visible,
+    showLabel,
+    hideLabel,
+    onchange,
+  }: {
+    visible: boolean;
+    showLabel: string;
+    hideLabel: string;
+    onchange: (visible: boolean) => void;
+  } = $props();
 </script>
 
 <button
