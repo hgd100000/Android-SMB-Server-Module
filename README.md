@@ -2,8 +2,8 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.5.1`
-- versionCode：`72`
+- 当前版本：`v1.5.2`
+- versionCode：`73`
 - 模块名称：`Android SMB Server`
 - 模块 ID：`android-smb-server`
 - Rust 管理核心：`1.0.0`
@@ -31,6 +31,17 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品继续开发。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
+## v1.5.2（2026-12-25）主要改动
+
+- 优化 `smbctl` 运行期开销：`App::log()` 仅在日志轮转时扫描日志目录，日常上限检查继续由监听器每 30 秒执行一次。
+- 合并 `/data/media/0` 根目录与子目录的 inotify 监听到 `media_scan`，移除重复的根目录 FUSE 监听 fd，并跳过模块自身的刷新临时文件事件；`media_scan` 启动时检测一次 FUSE 支持状态并复用结果，减少文件事件热路径的重复 `statfs` 调用。
+- 精简 `smbctl watch` 主循环：每轮循环合并为一次配置、网络与共享目录状态快照，减少重复读取并收窄状态竞态窗口。
+- 区分设备名称同步的核心系统键与厂商可选键（联想 ZUI `Settings.System.key_device_major_name` 与 Oplus `ro.vendor.oplus.market.enname`）；厂商可选键在非对应设备上未写入时不再把整体同步标记为失败，改为在日志中单独说明。
+- 统一安装与热更新脚本：`hotinstall.sh` 改为 `rm -rf "$MODDIR/logs"` 以兼容旧版真实目录残留；`customize.sh` 非 KSU 热更新清理列表补充 `CHANGELOG.md` 和 `THIRD_PARTY_NOTICES.md`。
+- WebUI `SelectField` 的 `role="listbox"` 容器补充 `tabindex="-1"`，修复无障碍检查警告。
+- README 贡献者新增 Gemini。
+- versionCode 73；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
+
 ## v1.5.1（2026-12-24）主要改动
 
 - 移除已无调用方的 `network_watch.sh` 旧入口，监听器统一由 `smbctl watch` 管理。
@@ -47,19 +58,6 @@
 
 - 修复 SMB 写入 Download 等非根目录子目录后，MediaProvider FUSE 视图仍缓存为 0 字节的问题：FUSE 属性刷新扩展到嵌套路径，新建普通目录会递归纳入监听，并由目录监听器在文件关闭或移入后触发；Android 和隐藏目录仍排除。
 - 模块版本调整为 `v1.5`（`versionCode 71`）；Rust 管理核心保持 `1.0.0`。
-
-## v1.4（2026-12-20）主要改动
-
-- 网络访问支持“仅局域网（推荐）”“所有网络接口”“自定义接口”三种模式；仅局域网自动跟随当前可信局域网，自定义模式按当前接口勾选，保留手动接口列表。
-- 新增结构化 `interfaceDetails`；状态页显示接口名称，IP 默认隐藏；多接口横排放不下时逐行显示；loopback 仅保留运行时绑定，不在接口列表显示；首页和高级页的刷新按钮统一放在卡片标题栏。
-- 状态刷新由可见性、焦点、网络状态及连接变化事件触发，无定时轮询。
-- WSD 为每个可信局域网接口独立运行，接口变化时只重启新增或移除的实例；清理无效的 `testparm` 查询并修正主机名初始化。
-- 复制地址优先显示设备名地址，IP 地址列在下方；复制弹窗仅滚动地址内容，关闭按钮固定可见。
-- 诊断信息新增网络访问模式、当前接口、网络变化监测模式、WSD 接口；状态接口新增 `wsdInterfaces`，文档同步更新。
-- watcher 增加 30 秒一次日志上限兜底检查；运行日志超过 1 MiB 自动截断，诊断报告仅保留当前开机最近 5 份。
-- WebUI 更新 Svelte 5.62.0 并重新构建三语界面；Rust 核心更新 libc 0.2.191、serde_json 1.0.157 并同步 vendor。
-- 构建脚本统一记录实际编译参数，新增 Samba server-only 构建范围，wsdd2/smbwsdlock 启用 strip；Samba 固定 `/data/adb/android-smb-server` 前缀并规范化编译路径，六个服务器 ELF 已重新生成。
-- 模块版本调整为 `v1.4`（`versionCode 70`）；Rust 管理核心保持 `1.0.0`。
 
 完整历史更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 

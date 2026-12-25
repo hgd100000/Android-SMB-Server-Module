@@ -1,4 +1,4 @@
-# v1.5.2beta（2026-12-25）
+# v1.5.2（2026-12-25）
 
 - 优化 `smbctl` 运行期开销：`App::log()` 仅在日志轮转时扫描日志目录，日常上限检查继续由监听器每 30 秒执行一次。
 - 合并 `/data/media/0` 根目录与子目录的 inotify 监听到 `media_scan`，移除重复的根目录 FUSE 监听 fd，并跳过模块自身的刷新临时文件事件；`media_scan` 启动时检测一次 FUSE 支持状态并复用结果，减少文件事件热路径的重复 `statfs` 调用。
@@ -7,7 +7,7 @@
 - 统一安装与热更新脚本：`hotinstall.sh` 改为 `rm -rf "$MODDIR/logs"` 以兼容旧版真实目录残留；`customize.sh` 非 KSU 热更新清理列表补充 `CHANGELOG.md` 和 `THIRD_PARTY_NOTICES.md`。
 - WebUI `SelectField` 的 `role="listbox"` 容器补充 `tabindex="-1"`，修复无障碍检查警告。
 - README 贡献者新增 Gemini。
-- 测试版版本为 `v1.5.2beta`（`versionCode` 沿用 `72`）；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
+- 正式版版本为 `v1.5.2`（`versionCode 73`）；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
 
 # v1.5.1（2026-12-24）
 
