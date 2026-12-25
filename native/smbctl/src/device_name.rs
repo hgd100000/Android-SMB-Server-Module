@@ -157,6 +157,33 @@ pub fn wait_ready() -> bool {
     false
 }
 
+fn classify_sync(
+    name: &str,
+    applied: &[&str],
+    core_errors: &[String],
+    optional_errors: &[String],
+) -> (SyncResult, String) {
+    if core_errors.is_empty() {
+        let mut msg = format!("设备名称同步完成：{name}（{}）", applied.join("、"));
+        if !optional_errors.is_empty() {
+            msg.push_str(&format!(
+                "；可选厂商键未写入：{}",
+                optional_errors.join("；")
+            ));
+        }
+        (SyncResult::Applied, msg)
+    } else {
+        let mut msg = format!("设备名称同步失败：{}", core_errors.join("；"));
+        if !optional_errors.is_empty() {
+            msg.push_str(&format!(
+                "；可选厂商键未写入：{}",
+                optional_errors.join("；")
+            ));
+        }
+        (SyncResult::Failed, msg)
+    }
+}
+
 pub fn sync(app: &App, c: &Config) -> SyncResult {
     if c["DEVICE_NAME_SYNC"] != "1" {
         return SyncResult::Skipped;
@@ -171,50 +198,46 @@ pub fn sync(app: &App, c: &Config) -> SyncResult {
     }
 
     let mut applied = Vec::new();
-    let mut errors = Vec::new();
+    let mut core_errors = Vec::new();
+    let mut optional_errors = Vec::new();
 
     match settings_put("global", "device_name", name) {
         Ok(()) => applied.push("global device_name"),
-        Err(error) => errors.push(error),
+        Err(error) => core_errors.push(error),
     }
 
     match settings_put("global", "revise_device_name", name) {
         Ok(()) => applied.push("global revise_device_name"),
-        Err(error) => errors.push(error),
+        Err(error) => core_errors.push(error),
     }
 
     // Lenovo ZUI Settings reads the displayed "About" device name from here.
     match settings_put("system", "key_device_major_name", name) {
         Ok(()) => applied.push("system key_device_major_name"),
-        Err(error) => errors.push(error),
+        Err(error) => optional_errors.push(format!("system key_device_major_name：{error}")),
     }
 
     // Keep Bluetooth's own name in sync with Settings.
     match settings_put("secure", "bluetooth_name", name) {
         Ok(()) => applied.push("secure bluetooth_name"),
-        Err(error) => errors.push(error),
+        Err(error) => core_errors.push(error),
     }
 
     match resetprop("ro.vendor.oplus.market.enname", name) {
         Ok(()) => applied.push("ro.vendor.oplus.market.enname"),
-        Err(error) => errors.push(error),
+        Err(error) => {
+            optional_errors.push(format!("ro.vendor.oplus.market.enname：{error}"))
+        }
     }
 
     match set_net_hostname(name) {
         Ok(()) => applied.push("net.hostname"),
-        Err(error) => errors.push(error),
+        Err(error) => core_errors.push(error),
     }
 
-    if errors.is_empty() {
-        app.log(&format!(
-            "设备名称同步完成：{name}（{}）",
-            applied.join("、")
-        ));
-        SyncResult::Applied
-    } else {
-        app.log(&format!("设备名称同步失败：{}", errors.join("；")));
-        SyncResult::Failed
-    }
+    let (result, message) = classify_sync(name, &applied, &core_errors, &optional_errors);
+    app.log(&message);
+    result
 }
 
 pub fn wait_boot_and_sync(app: &App) -> Result<()> {
@@ -268,5 +291,27 @@ mod tests {
         let c =
             config::parse("DEVICE_NAME_SYNC=1\nNETBIOS_NAME=androidsmb\n").unwrap();
         assert!(!should_attempt(&c));
+    }
+
+    #[test]
+    fn optional_vendor_key_error_does_not_fail_sync() {
+        let (result, msg) = classify_sync(
+            "Phone-2",
+            &["global device_name", "net.hostname"],
+            &[],
+            &["ro.vendor.oplus.market.enname：unsupported".into()],
+        );
+        assert_eq!(result, SyncResult::Applied);
+        assert!(msg.contains("设备名称同步完成：Phone-2"));
+        assert!(msg.contains("可选厂商键未写入"));
+
+        let (result, msg) = classify_sync(
+            "Phone-2",
+            &["global device_name"],
+            &["net.hostname error".into()],
+            &[],
+        );
+        assert_eq!(result, SyncResult::Failed);
+        assert!(msg.contains("设备名称同步失败"));
     }
 }

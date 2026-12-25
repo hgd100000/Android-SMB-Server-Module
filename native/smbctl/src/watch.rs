@@ -2,9 +2,9 @@ use crate::{config, fuse_refresh, logs, media_scan, os, storage, App, Result};
 use std::{
     collections::VecDeque,
     fs,
-    os::fd::{AsRawFd, OwnedFd},
+    os::fd::AsRawFd,
     os::unix::process::CommandExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Command, Stdio},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
@@ -194,7 +194,37 @@ fn suspend_for_network_loss(a: &App) -> Result<()> {
     Ok(())
 }
 
-fn update_aux(a: &App, media: &mut Option<media_scan::Handle>, refresh: &mut Option<OwnedFd>) {
+struct LoopSnapshot {
+    config: Result<config::Config>,
+    network: Result<Vec<(String, String)>>,
+    shares_ready: Option<bool>,
+}
+
+impl LoopSnapshot {
+    fn capture(a: &App) -> Self {
+        let config = a.load();
+        let network = os::network();
+        let shares_ready = config.as_ref().ok().and_then(|c| a.shares_ready(c).ok());
+        Self {
+            config,
+            network,
+            shares_ready,
+        }
+    }
+
+    fn signature(&self) -> Option<String> {
+        let c = self.config.as_ref().ok()?;
+        let n = self.network.as_ref().ok()?;
+        let ready = self.shares_ready?;
+        Some(format!(
+            "{}\n{}\n{ready}",
+            serde_json::to_string(c).ok()?,
+            os::key(n)
+        ))
+    }
+}
+
+fn update_aux(a: &App, media: &mut Option<media_scan::Handle>) {
     let running = a.pids().map(|p| !p.is_empty()).unwrap_or(false);
     if running {
         if media
@@ -206,20 +236,8 @@ fn update_aux(a: &App, media: &mut Option<media_scan::Handle>, refresh: &mut Opt
         if media.is_none() {
             *media = media_scan::spawn(a.clone());
         }
-        if refresh.is_none() && fuse_refresh::supported() {
-            match os::inotify(&[Path::new("/data/media/0")]) {
-                Ok(fd) => {
-                    fuse_refresh::refresh_existing_root(a);
-                    *refresh = Some(fd);
-                }
-                Err(error) => a.log(&format!("FUSE 监听初始化失败：{error}")),
-            }
-        }
-    } else {
-        if let Some(mut handle) = media.take() {
-            handle.stop();
-        }
-        *refresh = None;
+    } else if let Some(mut handle) = media.take() {
+        handle.stop();
     }
 }
 
@@ -282,7 +300,6 @@ pub fn run(a: &App) -> Result<()> {
         a.log("FUSE 修复：跳过（当前挂载不是 FUSE）");
     }
     let mut media: Option<media_scan::Handle> = None;
-    let mut refresh: Option<OwnedFd> = None;
 
     let mut signature = String::new();
     let mut failures = 0u32;
@@ -299,8 +316,9 @@ pub fn run(a: &App) -> Result<()> {
             logs::cap_runtime(&a.rt);
             log_cap_deadline = Instant::now() + Duration::from_secs(30);
         }
-        if let Ok(c) = a.load() {
-            if let Ok(paths) = a.share_paths(&c) {
+        let mut snap = LoopSnapshot::capture(a);
+        if let Ok(c) = snap.config.as_ref() {
+            if let Ok(paths) = a.share_paths(c) {
                 if ce
                     .as_ref()
                     .is_some_and(|events| !events.matches(&paths))
@@ -315,32 +333,20 @@ pub fn run(a: &App) -> Result<()> {
                         .into());
                 }
             }
-        }
-        if ce.is_some() {
-            if let Ok(c) = a.load() {
-                if a.shares_ready(&c).unwrap_or(false) {
-                    // Bionic property waiters cannot be cancelled. Re-exec once
-                    // storage is ready, dropping the CE threads before a network
-                    // outage can put the watcher into low-power waiting.
-                    a.log("WATCH 存储已就绪，重新加载事件监听器");
-                    return Err(Command::new(std::env::current_exe()?)
-                        .arg("watch")
-                        .exec()
-                        .into());
-                }
+            if ce.is_some() && snap.shares_ready.unwrap_or(false) {
+                // Bionic property waiters cannot be cancelled. Re-exec once
+                // storage is ready, dropping the CE threads before a network
+                // outage can put the watcher into low-power waiting.
+                a.log("WATCH 存储已就绪，重新加载事件监听器");
+                return Err(Command::new(std::env::current_exe()?)
+                    .arg("watch")
+                    .exec()
+                    .into());
             }
         }
-        let snapshot = (|| -> Result<String> {
-            let c = a.load()?;
-            Ok(format!(
-                "{}\n{}\n{}",
-                serde_json::to_string(&c)?,
-                os::key(&os::network()?),
-                a.shares_ready(&c)?
-            ))
-        })();
-        match snapshot {
-            Ok(now) => {
+        let mut reconciled = false;
+        match (&snap.config, &snap.network, snap.signature()) {
+            (_, _, Some(now)) => {
                 let changed = now != signature;
                 if changed {
                     failures = 0;
@@ -368,34 +374,45 @@ pub fn run(a: &App) -> Result<()> {
                     signature = now;
                     children = a.pids()?;
                     force = false;
+                    reconciled = true;
                 }
             }
-            Err(e) => {
+            (Err(e), _, _) => {
                 a.log(&format!("WATCH 配置无效：{e}"));
                 retry = None;
                 force = false;
             }
+            (_, Err(e), _) => {
+                a.log(&format!("WATCH 读取网络状态失败：{e}"));
+                retry = None;
+                force = false;
+            }
+            _ => {
+                a.log("WATCH 配置无效：共享目录状态不可用");
+                retry = None;
+                force = false;
+            }
+        }
+        if reconciled {
+            snap = LoopSnapshot::capture(a);
         }
         if ce.is_none() {
-            if let Ok(c) = a.load() {
-                if !a.shares_ready(&c).unwrap_or(true) {
-                    if let Ok(paths) = a.share_paths(&c) {
+            if let Ok(c) = snap.config.as_ref() {
+                if !snap.shares_ready.unwrap_or(true) {
+                    if let Ok(paths) = a.share_paths(c) {
                         ce = storage::Events::new(&paths).ok();
                     }
                 }
             }
         }
-        update_aux(a, &mut media, &mut refresh);
+        update_aux(a, &mut media);
         if STOP.load(Ordering::Relaxed) {
             break;
         }
 
-        let network_gone = match os::network() {
+        let network_gone = match snap.network.as_ref() {
             Ok(n) => n.is_empty(),
-            Err(e) => {
-                a.log(&format!("WATCH 读取网络状态失败：{e}"));
-                true
-            }
+            Err(_) => true,
         };
         if network_gone && !a.boot_waiting() {
             if !network_loss_handled {
@@ -403,7 +420,10 @@ pub fn run(a: &App) -> Result<()> {
                     *loss_deadline.get_or_insert_with(|| Instant::now() + Duration::from_secs(3));
                 if Instant::now() >= deadline {
                     let running = !a.pids()?.is_empty();
-                    let auto_reconnect = a.load()?["AUTO_RECONNECT"] == "1";
+                    let auto_reconnect = snap
+                        .config
+                        .as_ref()
+                        .is_ok_and(|c| c["AUTO_RECONNECT"] == "1");
                     if running {
                         if auto_reconnect {
                             match suspend_for_network_loss(a) {
@@ -444,7 +464,7 @@ pub fn run(a: &App) -> Result<()> {
             loss_deadline = None;
             network_loss_handled = false;
         }
-        update_aux(a, &mut media, &mut refresh);
+        update_aux(a, &mut media);
 
         let mut p = vec![
             libc::pollfd {
@@ -466,11 +486,11 @@ pub fn run(a: &App) -> Result<()> {
                 revents: 0,
             },
         ];
-        let storage_dirs = a.load().ok().and_then(|c| {
-            if a.shares_ready(&c).unwrap_or(false) {
+        let storage_dirs = snap.config.as_ref().ok().and_then(|c| {
+            if snap.shares_ready.unwrap_or(false) {
                 None
             } else {
-                let paths = a.share_paths(&c).ok()?;
+                let paths = a.share_paths(c).ok()?;
                 storage::directory_events(&paths)
             }
         });
@@ -480,7 +500,12 @@ pub fn run(a: &App) -> Result<()> {
             revents: 0,
         });
         // Recheck after arming directory events to close the create/watch race.
-        if storage_dirs.is_some() && a.load().is_ok_and(|c| a.shares_ready(&c).unwrap_or(false)) {
+        if storage_dirs.is_some()
+            && snap
+                .config
+                .as_ref()
+                .is_ok_and(|c| a.shares_ready(c).unwrap_or(false))
+        {
             force = true;
             continue;
         }
@@ -509,11 +534,6 @@ pub fn run(a: &App) -> Result<()> {
                 .first()
                 .map(|p| p.handle.as_raw_fd())
                 .unwrap_or(-1),
-            events: libc::POLLIN,
-            revents: 0,
-        });
-        p.push(libc::pollfd {
-            fd: refresh.as_ref().map(|fd| fd.as_raw_fd()).unwrap_or(-1),
             events: libc::POLLIN,
             revents: 0,
         });
@@ -574,12 +594,6 @@ pub fn run(a: &App) -> Result<()> {
         if !wsd_lock_children.is_empty() && p.get(6).is_some_and(|p| p.revents != 0) {
             a.log("WSD 多播锁已退出，等待协调重启");
             force = true;
-        }
-        if let Some(refresh) = refresh.as_ref().filter(|_| {
-            p.get(7)
-                .is_some_and(|pollfd| pollfd.revents != 0)
-        }) {
-            fuse_refresh::process(a, refresh);
         }
         if p[0].revents != 0 || p[1].revents != 0 {
             // One bounded coalescing window per burst. It cannot be extended by event storms.

@@ -167,7 +167,7 @@ if [ "$KSU_HOT" != "1" ] && [ "$MODPATH" != "$LIVE_MODPATH" ]; then
 
   # 移除上一版程序与 WebUI，设置保存在独立 DATA_DIR，不会被清除。
   rm -rf "$LIVE_MODPATH/bin" "$LIVE_MODPATH/webroot"
-  rm -f "$LIVE_MODPATH/module.prop"         "$LIVE_MODPATH/control.sh"         "$LIVE_MODPATH/action.sh"         "$LIVE_MODPATH/service.sh"         "$LIVE_MODPATH/hotinstall.sh"         "$LIVE_MODPATH/network_watch.sh"         "$LIVE_MODPATH/notify.sh"         "$LIVE_MODPATH/diagnose.sh"         "$LIVE_MODPATH/uninstall.sh"         "$LIVE_MODPATH/README.md"         "$LIVE_MODPATH/sha256sum.txt"         "$LIVE_MODPATH/skip_mount"
+  rm -f "$LIVE_MODPATH/module.prop"         "$LIVE_MODPATH/control.sh"         "$LIVE_MODPATH/action.sh"         "$LIVE_MODPATH/service.sh"         "$LIVE_MODPATH/hotinstall.sh"         "$LIVE_MODPATH/network_watch.sh"         "$LIVE_MODPATH/notify.sh"         "$LIVE_MODPATH/diagnose.sh"         "$LIVE_MODPATH/uninstall.sh"         "$LIVE_MODPATH/README.md"         "$LIVE_MODPATH/CHANGELOG.md"         "$LIVE_MODPATH/THIRD_PARTY_NOTICES.md"         "$LIVE_MODPATH/sha256sum.txt"         "$LIVE_MODPATH/skip_mount"
 
   cp -af "$MODPATH/." "$LIVE_MODPATH/" || abort "! 激活实时模块失败"
 

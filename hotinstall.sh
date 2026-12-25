@@ -19,7 +19,7 @@ hot_fail() {
 }
 
 "$MODDIR/bin/smbctl" hot-activate || hot_fail 'initial reconciliation'
-rm -f "$MODDIR/logs"
+rm -rf "$MODDIR/logs"
 ln -s "$RUNTIME/log" "$MODDIR/logs" || hot_fail 'log link'
 
 ENABLED="$(sed -n 's/^ENABLED=//p' "$CFG" 2>/dev/null | tail -n 1)"

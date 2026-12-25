@@ -154,6 +154,7 @@
       bind:this={menu}
       class="select-menu"
       role="listbox"
+      tabindex="-1"
       aria-label={label}
       style={`left:${menuLeft}px; width:${menuWidth}px; max-height:${menuMaxHeight}px; ${menuTop === null ? `bottom:${menuBottom}px` : `top:${menuTop}px`};`}
       onkeydown={onMenuKeydown}

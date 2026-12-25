@@ -101,8 +101,10 @@ fn run(app: &App, stop_fd: &OwnedFd, stop: &AtomicBool) -> Result<()> {
         return Err(io::Error::last_os_error().into());
     }
     let fd = unsafe { OwnedFd::from_raw_fd(raw) };
+    let fuse_supported = fuse_refresh::supported();
     let mut watches = HashMap::new();
     add_tree(fd.as_raw_fd(), Path::new(LOWER_ROOT), &mut watches)?;
+    fuse_refresh::refresh_existing_root(app, fuse_supported);
 
     let mut pending = BTreeSet::new();
     let mut deadline: Option<Instant> = None;
@@ -149,6 +151,7 @@ fn run(app: &App, stop_fd: &OwnedFd, stop: &AtomicBool) -> Result<()> {
             read_events(
                 app,
                 fd.as_raw_fd(),
+                fuse_supported,
                 &mut watches,
                 &mut pending,
                 &mut deadline,
@@ -166,6 +169,7 @@ fn run(app: &App, stop_fd: &OwnedFd, stop: &AtomicBool) -> Result<()> {
 fn read_events(
     app: &App,
     fd: RawFd,
+    fuse_supported: bool,
     watches: &mut HashMap<i32, PathBuf>,
     pending: &mut BTreeSet<Target>,
     deadline: &mut Option<Instant>,
@@ -208,6 +212,10 @@ fn read_events(
             let raw = &buf[offset + header..offset + header + name_len];
             let raw = raw.split(|byte| *byte == 0).next().unwrap_or(&[]);
             let name = OsStr::from_bytes(raw);
+            if fuse_refresh::is_temp_name(name) {
+                offset += header + name_len;
+                continue;
+            }
             let full = dir.join(name);
             if event.mask & libc::IN_ISDIR != 0 {
                 if event.mask & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0
@@ -222,7 +230,7 @@ fn read_events(
                 continue;
             }
             if event.mask & (libc::IN_DELETE | libc::IN_MOVED_FROM) != 0 {
-                match fuse_refresh::clear_deleted_path(&full) {
+                match fuse_refresh::clear_deleted_path(&full, fuse_supported) {
                     Ok(true) => {}
                     Ok(false) => {}
                     Err(error) => {
@@ -242,11 +250,8 @@ fn read_events(
                 offset += header + name_len;
                 continue;
             }
-            if event.mask & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0
-                && dir.as_path() != Path::new(LOWER_ROOT)
-                && !fuse_refresh::is_temp_name(name)
-            {
-                if let Err(error) = fuse_refresh::refresh_path(&full, true) {
+            if event.mask & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0 {
+                if let Err(error) = fuse_refresh::refresh_path(&full, true, fuse_supported) {
                     app.log(&format!("FUSE 刷新失败 {}：{error}", full.display()));
                 }
             }

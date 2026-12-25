@@ -403,9 +403,11 @@ impl App {
     }
     fn log(&self, s: &str) {
         let p = self.rt.join("log/module.log");
-        if fs::metadata(&p).map(|m| m.len() > 1048576).unwrap_or(false) {
-            let _ = fs::rename(&p, self.rt.join("log/module.log.1"));
-        }
+        let rotated = if fs::metadata(&p).map(|m| m.len() > 1048576).unwrap_or(false) {
+            fs::rename(&p, self.rt.join("log/module.log.1")).is_ok()
+        } else {
+            false
+        };
         if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(p) {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -418,7 +420,9 @@ impl App {
                 s.replace(['\n', '\r'], " ")
             );
         }
-        logs::cap_runtime(&self.rt);
+        if rotated {
+            logs::cap_runtime(&self.rt);
+        }
     }
     fn notify_text(&self, c: &Config, text: &str) {
         if c["NOTIFY_ENABLED"] != "1" {

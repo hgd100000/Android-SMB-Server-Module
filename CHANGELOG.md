@@ -1,3 +1,14 @@
+# v1.5.2beta（2026-12-25）
+
+- 优化 `smbctl` 运行期开销：`App::log()` 仅在日志轮转时扫描日志目录，日常上限检查继续由监听器每 30 秒执行一次。
+- 合并 `/data/media/0` 根目录与子目录的 inotify 监听到 `media_scan`，移除重复的根目录 FUSE 监听 fd，并跳过模块自身的刷新临时文件事件；`media_scan` 启动时检测一次 FUSE 支持状态并复用结果，减少文件事件热路径的重复 `statfs` 调用。
+- 精简 `smbctl watch` 主循环：每轮循环合并为一次配置、网络与共享目录状态快照，减少重复读取并收窄状态竞态窗口。
+- 区分设备名称同步的核心系统键与厂商可选键（联想 ZUI `Settings.System.key_device_major_name` 与 Oplus `ro.vendor.oplus.market.enname`）；厂商可选键在非对应设备上未写入时不再把整体同步标记为失败，改为在日志中单独说明。
+- 统一安装与热更新脚本：`hotinstall.sh` 改为 `rm -rf "$MODDIR/logs"` 以兼容旧版真实目录残留；`customize.sh` 非 KSU 热更新清理列表补充 `CHANGELOG.md` 和 `THIRD_PARTY_NOTICES.md`。
+- WebUI `SelectField` 的 `role="listbox"` 容器补充 `tabindex="-1"`，修复无障碍检查警告。
+- README 贡献者新增 Gemini。
+- 测试版版本为 `v1.5.2beta`（`versionCode` 沿用 `72`）；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
+
 # v1.5.1（2026-12-24）
 
 - 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。

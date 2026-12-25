@@ -1,9 +1,8 @@
 use crate::{App, Result};
-use std::ffi::{CString, OsStr, OsString};
+use std::ffi::{CString, OsStr};
 use std::fs;
 use std::io;
-use std::os::fd::{AsRawFd, OwnedFd};
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -14,10 +13,11 @@ const FUSE_SUPER_MAGIC: u64 = 0x65735546;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(1);
 
-/// MediaProvider's FUSE cache behavior is the reason for the root-level
-/// refresh workaround. Older Android releases may mount emulated storage
-/// through sdcardfs or another filesystem; those mounts must not receive
-/// FUSE-specific rename/unlink workarounds.
+/// MediaProvider's FUSE cache behavior is the reason for the refresh
+/// workaround. Older Android releases may mount emulated storage through
+/// sdcardfs or another filesystem; those mounts must not receive
+/// FUSE-specific rename/unlink workarounds. Callers cache this result for the
+/// lifetime of their watcher to avoid repeated `statfs` calls on hot paths.
 pub fn supported() -> bool {
     if !Path::new(FUSE_ROOT).is_dir() {
         return false;
@@ -30,74 +30,20 @@ pub fn supported() -> bool {
     result == 0 && unsafe { stat.assume_init() }.f_type == FUSE_SUPER_MAGIC
 }
 
-/// Android's MediaProvider FUSE layer can cache a visible file as size 0 when
-/// Samba writes directly to the lower f2fs directory. The cache is path-based:
-/// a lower rename to a fresh path makes the FUSE lookup correct, while renaming
-/// back through FUSE keeps that fresh attribute. Root-level files use this
-/// watcher; nested directories use `media_scan`'s existing directory watches.
-pub fn process(a: &App, fd: &OwnedFd) {
-    let mut buf = [0u8; 16384];
-    loop {
-        let n = unsafe {
-            libc::read(
-                fd.as_raw_fd(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
-            )
-        };
-        if n <= 0 {
-            break;
-        }
-        let n = n as usize;
-        let header = std::mem::size_of::<libc::inotify_event>();
-        let mut offset = 0usize;
-        while offset + header <= n {
-            let event = unsafe {
-                (buf.as_ptr().add(offset) as *const libc::inotify_event)
-                    .read_unaligned()
-            };
-            let name_len = event.len as usize;
-            if offset + header + name_len > n {
-                break;
-            }
-            let raw = &buf[offset + header..offset + header + name_len];
-            let raw = raw.split(|byte| *byte == 0).next().unwrap_or(&[]);
-            if raw.is_empty()
-                || ev_mask(event.mask, libc::IN_ISDIR)
-                || raw.starts_with(TEMP_PREFIX.as_bytes())
-            {
-                offset += header + name_len;
-                continue;
-            }
-            let name = OsString::from_vec(raw.to_vec());
-            if ev_mask(event.mask, libc::IN_CLOSE_WRITE) {
-                if let Err(error) = refresh(&name, true) {
-                    a.log(&format!("FUSE 刷新失败：{error}"));
-                }
-            } else if ev_mask(event.mask, libc::IN_MOVED_TO) {
-                if let Err(error) = refresh(&name, true) {
-                    a.log(&format!("FUSE 刷新失败：{error}"));
-                }
-            }
-            offset += header + name_len;
-        }
-    }
-}
-
-fn ev_mask(mask: u32, flag: u32) -> bool {
-    mask & flag != 0
-}
-
 pub(crate) fn is_temp_name(name: &OsStr) -> bool {
     name.as_bytes().starts_with(TEMP_PREFIX.as_bytes())
 }
 
-fn refresh(name: &OsStr, only_if_stale: bool) -> Result<bool> {
-    refresh_path(&Path::new(LOWER_ROOT).join(name), only_if_stale)
-}
-
-pub(crate) fn refresh_path(lower_final: &Path, only_if_stale: bool) -> Result<bool> {
-    if !supported() {
+/// Android's MediaProvider FUSE layer can cache a visible file as size 0 when
+/// Samba writes directly to the lower f2fs directory. The cache is path-based:
+/// a lower hardlink provides a fresh path to the same inode, and renaming it
+/// back through FUSE updates the cached attributes without a missing window.
+pub(crate) fn refresh_path(
+    lower_final: &Path,
+    only_if_stale: bool,
+    fuse_supported: bool,
+) -> Result<bool> {
+    if !fuse_supported {
         return Ok(false);
     }
     let relative = match lower_final.strip_prefix(LOWER_ROOT) {
@@ -148,8 +94,8 @@ pub(crate) fn refresh_path(lower_final: &Path, only_if_stale: bool) -> Result<bo
 /// recreating an empty lower placeholder under the same name makes the FUSE
 /// unlink succeed and removes both views. The placeholder is read-only-open
 /// with O_EXCL so it never truncates a concurrently recreated file.
-pub(crate) fn clear_deleted_path(lower: &Path) -> Result<bool> {
-    if !supported() {
+pub(crate) fn clear_deleted_path(lower: &Path, fuse_supported: bool) -> Result<bool> {
+    if !fuse_supported {
         return Ok(false);
     }
     let Ok(relative) = lower.strip_prefix(LOWER_ROOT) else {
@@ -199,8 +145,8 @@ pub(crate) fn clear_deleted_path(lower: &Path) -> Result<bool> {
 
 /// Repair root-level files that were already stale before this watcher
 /// existed (for example, files cached as size 0 by an older module version).
-pub fn refresh_existing_root(a: &App) {
-    if !supported() {
+pub fn refresh_existing_root(a: &App, fuse_supported: bool) {
+    if !fuse_supported {
         return;
     }
     let entries = match fs::read_dir(LOWER_ROOT) {
@@ -213,10 +159,10 @@ pub fn refresh_existing_root(a: &App) {
     let mut refreshed = 0usize;
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if name.as_bytes().starts_with(TEMP_PREFIX.as_bytes()) {
+        if is_temp_name(&name) {
             continue;
         }
-        match refresh(&name, true) {
+        match refresh_path(&entry.path(), true, fuse_supported) {
             Ok(true) => refreshed += 1,
             Ok(false) => {}
             Err(error) => a.log(&format!("FUSE 启动刷新失败：{error}")),
