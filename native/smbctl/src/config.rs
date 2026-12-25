@@ -38,7 +38,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("NETBIOS_ENABLED", "0"),
     ("DEVICE_NAME_SYNC", "0"),
     ("AUTH_MODE", "guest"),
-    ("SMB_USERNAME", "speedbackup"),
+    ("SMB_USERNAME", "androidsmb"),
 ];
 
 fn default_shares() -> Vec<Share> {
