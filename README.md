@@ -2,8 +2,8 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.5.2`
-- versionCode：`73`
+- 当前版本：`v1.5.3`
+- versionCode：`74`
 - 模块名称：`Android SMB Server`
 - 模块 ID：`android-smb-server`
 - Rust 管理核心：`1.0.0`
@@ -31,6 +31,14 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品继续开发。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
+## v1.5.3（2026-12-26）主要改动
+
+- WebUI 迁移至 Svelte 5 runes 语法，清理全部 24 个 legacy 警告（`svelte-check` 0 errors / 0 warnings）。
+- 拆分 `smbctl` 的 `main.rs`，将发现服务、配置模板渲染与状态/卡片生成分别独立为 `discovery.rs`、`smbconf.rs` 和 `status.rs`。
+- Rust 管理核心更新 `md4` 至 `0.11.0`（同步 `digest 0.11.3`、`block-buffer 0.12.3`、`crypto-common 0.2.2`、`const-oid 0.10.3`、`hybrid-array 0.4.16`，移除 `generic-array` 与 `version_check`），并同步 `vendor/`、`licenses/third-party/rust/` 与 `NOTICE.md`。
+- `native/test_android.py` 的 `smbclient` 路径改为可通过 `--smbclient` 参数或 `SMBCLIENT` 环境变量指定。
+- versionCode 74；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
+
 ## v1.5.2（2026-12-25）主要改动
 
 - 优化 `smbctl` 运行期开销：`App::log()` 仅在日志轮转时扫描日志目录，日常上限检查继续由监听器每 30 秒执行一次。
@@ -53,11 +61,6 @@
 - 更新 GnuTLS 至 3.8.14、Nettle 至 4.0，并新增外部 Libtasn1 4.21.0 依赖；GMP 6.3.0 保持不变。GnuTLS 3.8.14 包含三项安全修复，六个 Samba 服务器 ELF 已重新编译并静态链接。
 - Rust 管理核心更新 libc 至 0.2.192（serde_json 保持 1.0.157），并同步 vendor。
 - versionCode 72；Rust 管理核心保持 `1.0.0`。
-
-## v1.5（2026-12-20）主要改动
-
-- 修复 SMB 写入 Download 等非根目录子目录后，MediaProvider FUSE 视图仍缓存为 0 字节的问题：FUSE 属性刷新扩展到嵌套路径，新建普通目录会递归纳入监听，并由目录监听器在文件关闭或移入后触发；Android 和隐藏目录仍排除。
-- 模块版本调整为 `v1.5`（`versionCode 71`）；Rust 管理核心保持 `1.0.0`。
 
 完整历史更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
