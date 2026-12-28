@@ -1,4 +1,4 @@
-use crate::{config::Config, os, App, Result, WSD_LOCK_CLASS};
+use crate::{config::Config, os, App, Result};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -14,16 +14,8 @@ impl App {
     pub(crate) fn netbios_pids(&self) -> Result<Vec<os::Process>> {
         os::processes(&[self.bin("nmbd")])
     }
-    pub(crate) fn wsd_lock_native_pids(&self) -> Result<Vec<os::Process>> {
-        os::processes(&[self.bin("smbwsdlock")])
-    }
-    pub(crate) fn wsd_lock_java_pids(&self) -> Result<Vec<os::Process>> {
-        os::processes_cmdline(WSD_LOCK_CLASS)
-    }
     pub(crate) fn wsd_lock_pids(&self) -> Result<Vec<os::Process>> {
-        let mut pids = self.wsd_lock_native_pids()?;
-        pids.extend(self.wsd_lock_java_pids()?);
-        Ok(pids)
+        os::processes(&[self.bin("smbwsdlock")])
     }
     pub(crate) fn ensure_wsd(&self, c: &Config) {
         if c["WSD_ENABLED"] != "1" {
@@ -48,73 +40,26 @@ impl App {
         if !self.wsd_lock_pids()?.is_empty() {
             return Ok(());
         }
-        if Path::new("/system/lib64/libbinder_ndk.so").is_file() {
-            match self.start_wsd_lock_native() {
-                Ok(()) => return Ok(()),
-                Err(error) => {
-                    self.log(&format!("原生 WSD 多播锁失败，改用兼容模式：{error}"));
-                    let lingering = self.wsd_lock_native_pids()?;
-                    if !lingering.is_empty() {
-                        let _ = os::terminate(&lingering);
-                    }
-                }
-            }
-        }
-        self.start_wsd_lock_java()
-    }
-    fn start_wsd_lock_native(&self) -> Result<()> {
         let binary = self.bin("smbwsdlock");
         if !binary.is_file() {
             return Err("缺少 bin/smbwsdlock".into());
         }
-        let log = self.rt.join("log/wsdlock.log");
-        fs::write(&log, b"")?;
-        let script = "trap '' HUP\n\"$1\" </dev/null >\"$2\" 2>&1 &";
-        let mut command = Command::new("/system/bin/sh");
+        let log_path = self.rt.join("log/wsdlock.log");
+        let stdout = fs::File::create(&log_path)?;
+        let stderr = stdout.try_clone()?;
+        let mut command = Command::new(&binary);
         command
-            .arg("-c")
-            .arg(script)
-            .arg("wsd-lock-native")
-            .arg(&binary)
-            .arg(&log)
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let mut child = command.spawn()?;
-        let status = child.wait()?;
-        if !status.success() {
-            return Err(format!("原生多播锁启动壳退出：{status}").into());
+            .stdout(stdout)
+            .stderr(stderr);
+        os::setsid(&mut command);
+        let child = command.spawn()?;
+        let pid = child.id() as i32;
+        if os::detach_pid(pid).is_empty() {
+            self.log(&format!("cgroup 迁移失败：smbwsdlock pid={pid}"));
         }
-        let process = self.wait_wsd_lock(&log)?;
+        let process = self.wait_wsd_lock(&log_path)?;
         self.log(&format!("WSD 原生多播锁已启动 pid={}", process.pid));
-        Ok(())
-    }
-    fn start_wsd_lock_java(&self) -> Result<()> {
-        let dex = self.bin("smbwsdlock.dex");
-        if !dex.is_file() {
-            return Err("缺少 bin/smbwsdlock.dex".into());
-        }
-        let log = self.rt.join("log/wsdlock.log");
-        fs::write(&log, b"")?;
-        let script = "trap '' HUP\nCLASSPATH=\"$1\" /system/bin/app_process /system/bin \"$2\" </dev/null >\"$3\" 2>&1 &";
-        let mut command = Command::new("/system/bin/sh");
-        command
-            .arg("-c")
-            .arg(script)
-            .arg("wsd-lock")
-            .arg(&dex)
-            .arg(WSD_LOCK_CLASS)
-            .arg(&log)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let mut child = command.spawn()?;
-        let status = child.wait()?;
-        if !status.success() {
-            return Err(format!("多播锁启动壳退出：{status}").into());
-        }
-        let process = self.wait_wsd_lock(&log)?;
-        self.log(&format!("WSD 兼容多播锁已启动 pid={}", process.pid));
         Ok(())
     }
     fn wait_wsd_lock(&self, log: &Path) -> Result<os::Process> {

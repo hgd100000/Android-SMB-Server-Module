@@ -51,7 +51,7 @@
     </div>
     <div class="about-row">
       <span>{$messages.rustVersion}</span>
-      <span class="about-value mono">{$status?.netwatchVersion ?? '-'}</span>
+      <span class="about-value mono">{$status?.smbctlVersion ?? '-'}</span>
     </div>
     <div class="about-row">
       <span>{$messages.webuiVersion}</span>

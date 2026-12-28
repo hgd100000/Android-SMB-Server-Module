@@ -4,7 +4,7 @@ SKIPUNZIP=1
 MODID=
 LIVE_MODPATH=
 DATA_DIR="/data/adb/android-smb-server"
-CFG="$DATA_DIR/config.conf"
+CFG="$DATA_DIR/config.json"
 INSTALL_LOG="$DATA_DIR/runtime/log/module.log"
 echo "$PATH"
 busybox
@@ -30,8 +30,7 @@ fi
 log_install INFO EXTRACT "开始解压模块文件"
 ui_print "- 正在解压模块文件"
 unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2
-unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'control.sh' 'LICENSE' 'NOTICE.md' -d "$MODPATH" >&2
-rm -f "$MODPATH/network_watch.sh"
+unzip -o "$ZIPFILE" 'service.sh' 'hotinstall.sh' 'diagnose.sh' 'action.sh' 'uninstall.sh' 'LICENSE' 'NOTICE.md' -d "$MODPATH" >&2
 mkdir -p "$MODPATH/bin" "$MODPATH/webroot"
 unzip -o "$ZIPFILE" 'bin/*' 'webroot/*' 'licenses/*' -d "$MODPATH" >&2
 touch "$MODPATH/skip_mount"
@@ -84,12 +83,12 @@ if [ "$KSU_HAS_HOT_INSTALL" = "true" ]; then
   ui_print "- KernelSU 原生热安装：模块目录切换后激活并验证"
 fi
 
-# 记住更新前状态。非 hot-install 流程会用 control.sh stop 写 ENABLED=0；
+# 记住更新前状态。非 hot-install 流程会用 smbctl stop 写 ENABLED=0；
 # 之后只保留 AUTO_START 原值，不再按旧的 ENABLED 自动启动。
 WAS_RUNNING=0
 OLD_AUTO_START=0
-if [ -f "$CFG" ]; then
-  OLD_AUTO_START="$(sed -n 's/^AUTO_START=//p' "$CFG" 2>/dev/null | tail -n 1)"
+if [ -f "$CFG" ] || [ -f "$DATA_DIR/config.conf" ]; then
+  OLD_AUTO_START="$("$MODPATH/bin/smbctl" get_flag AUTO_START 2>/dev/null)"
 fi
 case "$OLD_AUTO_START" in 1) ;; *) OLD_AUTO_START=0 ;; esac
 
@@ -98,12 +97,11 @@ if [ "$KSU_HOT" != "1" ]; then
   if [ -x "$LIVE_MODPATH/bin/smbctl" ]; then
     "$LIVE_MODPATH/bin/smbctl" watch-stop || abort "! 无法停止旧的 Rust 监听器"
   fi
-  "$MODPATH/bin/smbctl" retire-legacy "$LIVE_MODPATH" || abort "! 无法清理旧监听器"
 
-  if [ -x "$LIVE_MODPATH/control.sh" ]; then
-    if sh "$LIVE_MODPATH/control.sh" is_running >/dev/null 2>&1; then WAS_RUNNING=1; fi
+  if [ -x "$LIVE_MODPATH/bin/smbctl" ]; then
+    if "$LIVE_MODPATH/bin/smbctl" is_running >/dev/null 2>&1; then WAS_RUNNING=1; fi
     ui_print "- 正在停止当前 smbd 实例以进行热更新"
-    sh "$LIVE_MODPATH/control.sh" stop >/dev/null 2>&1 || abort "! 无法停止旧 SMB 服务"
+    "$LIVE_MODPATH/bin/smbctl" stop >/dev/null 2>&1 || abort "! 无法停止旧 SMB 服务"
   fi
 
   "$MODPATH/bin/smbctl" logs-prepare || abort "! 无法准备启动日志"
@@ -112,32 +110,8 @@ fi
 log_install INFO CONFIG "准备配置目录"
 ui_print "- 准备配置目录"
 mkdir -p "$DATA_DIR"
-if [ ! -f "$CFG" ]; then
-  cat > "$CFG" <<'EOF'
-AUTO_START=0
-ENABLED=0
-NOTIFY_ENABLED=0
-MIN_PROTOCOL=SMB2_02
-MAX_PROTOCOL=SMB3
-BIND_INTERFACES=1
-INTERFACES_AUTO=1
-EXTRA_INTERFACES=
-PORT=445
-NETBIOS_NAME=ANDROIDSMB
-WORKGROUP=WORKGROUP
-WSD_ENABLED=1
-DEVICE_NAME_SYNC=0
-AUTH_MODE=guest
-SMB_USERNAME=androidsmb
-SHARE_COUNT=1
-SHARE_1_NAME=InternalStorage
-SHARE_1_PATH=/storage/emulated/0
-SHARE_1_READ_ONLY=0
-EOF
-fi
-
-# 恢复更新前的自启动开关；旧版恢复 ENABLED 的自动启动逻辑已停用：
-sed -i "s/^AUTO_START=.*/AUTO_START=$OLD_AUTO_START/" "$CFG" 2>/dev/null
+# 确保默认 config.json 已初始化，并在需要时触发一次性 config.conf -> config.json 迁移（会删除旧 config.conf）。
+"$MODPATH/bin/smbctl" set_config "AUTO_START=$OLD_AUTO_START" >/dev/null 2>&1 || abort "! 无法初始化或迁移配置"
 
 log_install INFO PERMISSION "设置暂存权限"
 ui_print "- 正在设置暂存模块权限"
@@ -151,7 +125,6 @@ set_perm "$MODPATH/bin/rpcd_winreg" 0 0 0755
 set_perm "$MODPATH/bin/smbctl" 0 0 0755
 set_perm "$MODPATH/bin/wsdd2" 0 0 0755
 set_perm "$MODPATH/bin/smbwsdlock" 0 0 0755
-set_perm "$MODPATH/control.sh" 0 0 0755
 set_perm "$MODPATH/action.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/hotinstall.sh" 0 0 0755
@@ -167,7 +140,7 @@ if [ "$KSU_HOT" != "1" ] && [ "$MODPATH" != "$LIVE_MODPATH" ]; then
 
   # 移除上一版程序与 WebUI，设置保存在独立 DATA_DIR，不会被清除。
   rm -rf "$LIVE_MODPATH/bin" "$LIVE_MODPATH/webroot"
-  rm -f "$LIVE_MODPATH/module.prop"         "$LIVE_MODPATH/control.sh"         "$LIVE_MODPATH/action.sh"         "$LIVE_MODPATH/service.sh"         "$LIVE_MODPATH/hotinstall.sh"         "$LIVE_MODPATH/network_watch.sh"         "$LIVE_MODPATH/notify.sh"         "$LIVE_MODPATH/diagnose.sh"         "$LIVE_MODPATH/uninstall.sh"         "$LIVE_MODPATH/README.md"         "$LIVE_MODPATH/CHANGELOG.md"         "$LIVE_MODPATH/THIRD_PARTY_NOTICES.md"         "$LIVE_MODPATH/sha256sum.txt"         "$LIVE_MODPATH/skip_mount"
+  rm -f "$LIVE_MODPATH/module.prop" "$LIVE_MODPATH/action.sh" "$LIVE_MODPATH/service.sh" "$LIVE_MODPATH/hotinstall.sh" "$LIVE_MODPATH/diagnose.sh" "$LIVE_MODPATH/uninstall.sh" "$LIVE_MODPATH/skip_mount"
 
   cp -af "$MODPATH/." "$LIVE_MODPATH/" || abort "! 激活实时模块失败"
 
@@ -181,7 +154,6 @@ set_perm "$LIVE_MODPATH/bin/rpcd_winreg" 0 0 0755
   set_perm "$LIVE_MODPATH/bin/smbctl" 0 0 0755
   set_perm "$LIVE_MODPATH/bin/wsdd2" 0 0 0755
   set_perm "$LIVE_MODPATH/bin/smbwsdlock" 0 0 0755
-  set_perm "$LIVE_MODPATH/control.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/action.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/service.sh" 0 0 0755
   set_perm "$LIVE_MODPATH/hotinstall.sh" 0 0 0755
@@ -194,17 +166,17 @@ fi
 # 启动流程会按可信任局域网与 AUTO_START 规则执行，并由原生 start 拉起监听器。
 # KSU native hot install activates from hotinstall.sh after the directory swap.
 if [ "$KSU_HOT" != "1" ]; then
-ACTIVE_CONTROL="$LIVE_MODPATH/control.sh"
+ACTIVE_CTL="$LIVE_MODPATH/bin/smbctl"
 if [ "$MODPATH" = "$LIVE_MODPATH" ]; then
-  ACTIVE_CONTROL="$MODPATH/control.sh"
+  ACTIVE_CTL="$MODPATH/bin/smbctl"
 fi
 
-if [ -x "$ACTIVE_CONTROL" ]; then
+if [ -x "$ACTIVE_CTL" ]; then
   if [ "$WAS_RUNNING" = "1" ]; then
     ui_print "- 更新前 SMB 服务运行中，正在用新版重启"
-    sh "$ACTIVE_CONTROL" start >/dev/null 2>&1 || ui_print "! 重启失败，请查看 WebUI 日志"
+    "$ACTIVE_CTL" start >/dev/null 2>&1 || ui_print "! 重启失败，请查看 WebUI 日志"
   else
-    sh "$ACTIVE_CONTROL" refresh_card >/dev/null 2>&1
+    "$ACTIVE_CTL" refresh_card >/dev/null 2>&1
   fi
 fi
 
@@ -220,19 +192,15 @@ fi
 ACTIVE_MODDIR="$LIVE_MODPATH"
 [ "$MODPATH" = "$LIVE_MODPATH" ] && ACTIVE_MODDIR="$MODPATH"
 
-# 直接覆盖已有模块安装时，移除已退役的辅助程序。
-rm -f "$MODPATH/bin/propwait" "$ACTIVE_MODDIR/bin/propwait"
 if "$ACTIVE_MODDIR/bin/smbctl" propwait equals sys.boot_completed "$(getprop sys.boot_completed)" 1000 >/dev/null 2>&1; then
   log_install INFO PROPWAIT_SELFTEST "Rust 属性等待自检通过"
 else
   abort "Rust 属性等待自检失败"
 fi
 
-rm -rf "$ACTIVE_MODDIR/logs" 2>/dev/null
 ln -s "$DATA_DIR/runtime/log" "$ACTIVE_MODDIR/logs" 2>/dev/null
 log_install INFO LOG_LINK "建立日志链接 logs -> $DATA_DIR/runtime/log"
 
-rm -f "$DATA_DIR/runtime/cache/smbd_version"
 log_install INFO INSTALL_DONE "安装/热更新完成"
 ui_print "- 完成"
 ui_print "- 如管理器暂时无法打开 WebUI，可能需要重启一次后再试"

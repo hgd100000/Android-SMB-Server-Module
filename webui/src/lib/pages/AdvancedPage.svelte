@@ -37,15 +37,13 @@
       : current.INTERFACES_AUTO === '1'
         ? 'lan'
         : 'custom');
-  let trustedInterfaces = $derived($status?.interfaceDetails?.length
-    ? $status.interfaceDetails
-      .filter(item => item.kind !== 'loopback')
-      .map(item => ({
-        name: item.name,
-        cidr: item.address,
-        address: item.address.split('/')[0],
-      }))
-    : parseTrustedInterfaces($status?.trustedLanInterfaces));
+  let trustedInterfaces = $derived(($status?.interfaceDetails ?? [])
+    .filter(item => item.kind !== 'loopback')
+    .map(item => ({
+      name: item.name,
+      cidr: item.address,
+      address: item.address.split('/')[0],
+    })));
   let networkEntries = $derived(trustedInterfaces.map(iface => ({
     name: iface.name,
     detail: iface.cidr,
@@ -63,17 +61,6 @@
 
   function splitTokens(value: string): string[] {
     return value.trim().split(/\s+/).filter(Boolean);
-  }
-
-  function parseTrustedInterfaces(value?: string): Array<{ name: string; cidr: string; address: string }> {
-    const tokens = splitTokens(value ?? '');
-    const result: Array<{ name: string; cidr: string; address: string }> = [];
-    for (let index = 0; index + 1 < tokens.length; index += 2) {
-      const name = tokens[index];
-      const cidr = tokens[index + 1];
-      result.push({ name, cidr, address: cidr.split('/')[0] });
-    }
-    return result;
   }
 
   function formatAddresses(value?: string): string {

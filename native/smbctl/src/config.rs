@@ -54,10 +54,6 @@ fn is_global_key(key: &str) -> bool {
     DEFAULTS.iter().any(|(name, _)| *name == key)
 }
 
-fn is_legacy_share_key(key: &str) -> bool {
-    matches!(key, "SHARE_NAME" | "SHARE_PATH" | "READ_ONLY")
-}
-
 /// Numbered share keys are SHARE_<index>_NAME|PATH|READ_ONLY|ENABLED.
 fn share_key(key: &str) -> Option<(usize, &'static str)> {
     let rest = key.strip_prefix("SHARE_")?;
@@ -80,11 +76,7 @@ fn share_key(key: &str) -> Option<(usize, &'static str)> {
 }
 
 fn is_input_key(key: &str) -> bool {
-    is_global_key(key)
-        || key == "MT_COMPAT_MODE"
-        || key == "SHARE_COUNT"
-        || is_legacy_share_key(key)
-        || share_key(key).is_some()
+    is_global_key(key) || key == "SHARE_COUNT" || share_key(key).is_some()
 }
 
 pub fn shares(c: &Config) -> Result<Vec<Share>> {
@@ -155,6 +147,65 @@ fn write_shares(c: &mut Config, list: &[Share]) -> Result<()> {
     Ok(())
 }
 
+pub fn parse_json(s: &str) -> Result<Config> {
+    if s.len() > 65536 {
+        return Err("配置超过 64 KiB".into());
+    }
+    let root: serde_json::Value = serde_json::from_str(s).map_err(|e| format!("配置 JSON 无效：{e}"))?;
+    let obj = root.as_object().ok_or("配置根节点必须是 JSON 对象")?;
+    let mut c: Config = DEFAULTS
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let mut share_list: Option<Vec<Share>> = None;
+    for (k, v) in obj {
+        if k == "shares" {
+            let items = v.as_array().ok_or("shares 必须是数组")?;
+            let mut list = Vec::with_capacity(items.len());
+            for item in items {
+                let s_obj = item.as_object().ok_or("共享项必须是对象")?;
+                let name = s_obj
+                    .get("name")
+                    .and_then(|x| x.as_str())
+                    .ok_or("共享缺少 name")?
+                    .to_string();
+                let path = s_obj
+                    .get("path")
+                    .and_then(|x| x.as_str())
+                    .ok_or("共享缺少 path")?
+                    .to_string();
+                let read_only = s_obj
+                    .get("readOnly")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(false);
+                let enabled = s_obj
+                    .get("enabled")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(true);
+                list.push(Share {
+                    name,
+                    path,
+                    read_only,
+                    enabled,
+                });
+            }
+            share_list = Some(list);
+            continue;
+        }
+        if !is_global_key(k) {
+            return Err(format!("未知配置项：{k}").into());
+        }
+        let val = v
+            .as_str()
+            .ok_or_else(|| format!("配置项 {k} 必须是字符串"))?;
+        c.insert(k.clone(), val.to_string());
+    }
+    write_shares(&mut c, &share_list.unwrap_or_else(default_shares))?;
+    validate(&c)?;
+    Ok(c)
+}
+
+// TEMPORARY (v1.6): one-time config.conf -> config.json migration; remove in next version.
 pub fn parse(s: &str) -> Result<Config> {
     if s.len() > 65536 {
         return Err("配置超过 64 KiB".into());
@@ -177,17 +228,12 @@ pub fn parse(s: &str) -> Result<Config> {
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .collect();
     for (k, v) in &raw {
-        if is_global_key(k) || k == "MT_COMPAT_MODE" {
+        if is_global_key(k) {
             c.insert(k.clone(), v.clone());
         }
     }
 
     let has_numbered = raw.contains_key("SHARE_COUNT") || raw.keys().any(|k| share_key(k).is_some());
-    let has_legacy = raw.keys().any(|k| is_legacy_share_key(k));
-    if has_numbered && has_legacy {
-        return Err("旧单共享字段不能与新的多共享字段混用".into());
-    }
-
     let list = if has_numbered {
         if !raw.contains_key("SHARE_COUNT") {
             return Err("缺少 SHARE_COUNT".into());
@@ -212,23 +258,6 @@ pub fn parse(s: &str) -> Result<Config> {
             return Err("存在编号超出 SHARE_COUNT 的共享配置".into());
         }
         shares(&share_map)?
-    } else if has_legacy {
-        vec![Share {
-            name: raw
-                .get("SHARE_NAME")
-                .cloned()
-                .unwrap_or_else(|| DEFAULT_SHARE_NAME.into()),
-            path: raw
-                .get("SHARE_PATH")
-                .cloned()
-                .unwrap_or_else(|| DEFAULT_SHARE_PATH.into()),
-            read_only: match raw.get("READ_ONLY").map(String::as_str) {
-                None | Some("0") => false,
-                Some("1") => true,
-                Some(_) => return Err("READ_ONLY 必须是 0 或 1".into()),
-            },
-            enabled: true,
-        }]
     } else {
         default_shares()
     };
@@ -240,38 +269,30 @@ pub fn parse(s: &str) -> Result<Config> {
 
 pub fn load(p: &Path) -> Result<Config> {
     match fs::read_to_string(p) {
-        Ok(s) => {
-            // Older WebUI releases offered a dialect absent from Samba 4.25.1.
-            // Recover persisted settings only; new updates still reject it.
-            let recovered = s
-                .lines()
-                .map(|line| match line.trim_end_matches('\r') {
-                    "MIN_PROTOCOL=SMB3_10" => "MIN_PROTOCOL=SMB3_11",
-                    "MAX_PROTOCOL=SMB3_10" => "MAX_PROTOCOL=SMB3_11",
-                    _ => line,
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
-            parse(&recovered)
+        Ok(s) => parse_json(&s),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            // TEMPORARY (v1.6): migrate legacy config.conf to config.json and delete it.
+            // Remove this branch in the next version.
+            let legacy = p.with_file_name("config.conf");
+            match fs::read_to_string(&legacy) {
+                Ok(s) => {
+                    let c = parse(&s)?;
+                    save(p, &c)?;
+                    let _ = fs::remove_file(&legacy);
+                    Ok(c)
+                }
+                Err(le) if le.kind() == std::io::ErrorKind::NotFound => parse_json("{}"),
+                Err(le) => Err(le.into()),
+            }
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => parse(""),
         Err(e) => Err(e.into()),
     }
 }
 
 pub fn validate(c: &Config) -> Result<()> {
     for key in c.keys() {
-        if !is_global_key(key)
-            && key != "MT_COMPAT_MODE"
-            && key != "SHARE_COUNT"
-            && share_key(key).is_none()
-        {
+        if !is_global_key(key) && key != "SHARE_COUNT" && share_key(key).is_none() {
             return Err(format!("未知配置项：{key}").into());
-        }
-    }
-    if let Some(v) = c.get("MT_COMPAT_MODE") {
-        if !matches!(v.as_str(), "0" | "1") {
-            return Err("MT_COMPAT_MODE 必须是 0 或 1".into());
         }
     }
     for (k, v) in c {
@@ -411,18 +432,7 @@ pub fn update(c: &mut Config, args: &[String]) -> Result<()> {
                 return Err(format!("{k} 必须是 0 或 1").into());
             }
             c.insert(k.into(), v.into());
-        } else if is_legacy_share_key(k) {
-            let field = match k {
-                "SHARE_NAME" => "NAME",
-                "SHARE_PATH" => "PATH",
-                "READ_ONLY" => "READ_ONLY",
-                _ => unreachable!(),
-            };
-            if field == "READ_ONLY" && !matches!(v, "0" | "1") {
-                return Err("READ_ONLY 必须是 0 或 1".into());
-            }
-            c.insert(format!("SHARE_1_{field}"), v.into());
-        } else if is_global_key(k) || k == "MT_COMPAT_MODE" {
+        } else if is_global_key(k) {
             c.insert(k.into(), v.into());
         } else {
             return Err(format!("未知配置项：{k}").into());
@@ -430,20 +440,6 @@ pub fn update(c: &mut Config, args: &[String]) -> Result<()> {
     }
     normalize_share_keys(c)?;
     validate(c)
-}
-
-/// Read-only compatibility view for get_config; never used for saving.
-pub fn with_legacy_aliases(c: &Config) -> Result<Config> {
-    let mut out = c.clone();
-    if let Some(first) = shares(c)?.first() {
-        out.insert("SHARE_NAME".into(), first.name.clone());
-        out.insert("SHARE_PATH".into(), first.path.clone());
-        out.insert(
-            "READ_ONLY".into(),
-            if first.read_only { "1" } else { "0" }.into(),
-        );
-    }
-    Ok(out)
 }
 
 pub fn atomic(p: &Path, bytes: &[u8], mode: u32) -> Result<()> {
@@ -477,27 +473,24 @@ pub fn atomic(p: &Path, bytes: &[u8], mode: u32) -> Result<()> {
 pub fn save(p: &Path, c: &Config) -> Result<()> {
     validate(c)?;
     let list = shares(c)?;
-    let mut s = DEFAULTS
+    let mut obj = serde_json::Map::new();
+    for (k, _) in DEFAULTS {
+        obj.insert((*k).into(), serde_json::Value::String(c[*k].clone()));
+    }
+    let shares_json = list
         .iter()
-        .map(|(k, _)| format!("{k}={}\n", c[*k]))
-        .collect::<String>();
-    s.push_str(&format!("SHARE_COUNT={}\n", list.len()));
-    for (i, share) in list.iter().enumerate() {
-        let n = i + 1;
-        s.push_str(&format!("SHARE_{n}_NAME={}\n", share.name));
-        s.push_str(&format!("SHARE_{n}_PATH={}\n", share.path));
-        s.push_str(&format!(
-            "SHARE_{n}_READ_ONLY={}\n",
-            if share.read_only { "1" } else { "0" }
-        ));
-        s.push_str(&format!(
-            "SHARE_{n}_ENABLED={}\n",
-            if share.enabled { "1" } else { "0" }
-        ));
-    }
-    if let Some(v) = c.get("MT_COMPAT_MODE") {
-        s.push_str(&format!("MT_COMPAT_MODE={v}\n"));
-    }
+        .map(|share| {
+            serde_json::json!({
+                "name": share.name,
+                "path": share.path,
+                "readOnly": share.read_only,
+                "enabled": share.enabled,
+            })
+        })
+        .collect::<Vec<_>>();
+    obj.insert("shares".into(), serde_json::Value::Array(shares_json));
+    let mut s = serde_json::to_string_pretty(&serde_json::Value::Object(obj))?;
+    s.push('\n');
     if fs::read(p).ok().as_deref() == Some(s.as_bytes()) {
         return Ok(());
     }
@@ -550,10 +543,6 @@ mod tests {
              SHARE_1_ENABLED=yes\n"
         )
         .is_err());
-        let mut legacy = parse("SHARE_NAME=Legacy\nSHARE_PATH=/sdcard/Legacy\n").unwrap();
-        assert!(shares(&legacy).unwrap()[0].enabled);
-        update(&mut legacy, &["SHARE_1_ENABLED=0".into()]).unwrap();
-        assert!(!shares(&legacy).unwrap()[0].enabled);
     }
 
     #[test]
@@ -584,19 +573,6 @@ mod tests {
     }
 
     #[test]
-    fn legacy_config_migrates_single_share() {
-        let c = parse("SHARE_NAME=Legacy\nSHARE_PATH=/sdcard/Legacy\nREAD_ONLY=1\n").unwrap();
-        let list = shares(&c).unwrap();
-        assert_eq!(list.len(), 1);
-        assert_eq!(list[0].name, "Legacy");
-        assert_eq!(list[0].path, "/sdcard/Legacy");
-        assert!(list[0].read_only);
-        let aliases = with_legacy_aliases(&c).unwrap();
-        assert_eq!(aliases["SHARE_PATH"], "/sdcard/Legacy");
-        assert_eq!(aliases["READ_ONLY"], "1");
-    }
-
-    #[test]
     fn multiple_shares_and_duplicate_names() {
         let c = parse(
             "SHARE_COUNT=2\n\
@@ -617,37 +593,6 @@ mod tests {
              SHARE_2_NAME=internalstorage\nSHARE_2_PATH=/storage/emulated/0/Music\nSHARE_2_READ_ONLY=1\n"
         )
         .is_err());
-    }
-
-    #[test]
-    fn legacy_metadata_is_preserved_without_changing_settings() {
-        let baseline = parse(
-            "AUTH_MODE=user\n\
-             SHARE_COUNT=1\n\
-             SHARE_1_NAME=InternalStorage\n\
-             SHARE_1_PATH=/storage/emulated/0\n\
-             SHARE_1_READ_ONLY=0\n",
-        )
-        .unwrap();
-        let dir = std::path::PathBuf::from(format!(
-            "/data/local/tmp/smbctl-legacy-{}",
-            std::process::id()
-        ));
-        let p = dir.join("config.conf");
-        for value in ["0", "1"] {
-            let mut c = parse(&format!(
-                "AUTH_MODE=user\nSHARE_PATH=/storage/emulated/0\nMT_COMPAT_MODE={value}\n"
-            ))
-            .unwrap();
-            save(&p, &c).unwrap();
-            assert_eq!(load(&p).unwrap(), c);
-            assert_eq!(c.remove("MT_COMPAT_MODE").unwrap(), value);
-            assert_eq!(c, baseline);
-        }
-        assert!(parse("MT_COMPAT_MODE=$(touch evil)").is_err());
-        assert!(parse("UNKNOWN_SETTING=0").is_err());
-        std::fs::remove_file(p).unwrap();
-        std::fs::remove_dir(dir).unwrap();
     }
 
     #[test]
@@ -673,12 +618,6 @@ mod tests {
             }
         }
         assert!(parse("MIN_PROTOCOL=SMB3_11\nMAX_PROTOCOL=SMB3_11\n").is_ok());
-        let path = std::env::temp_dir().join(format!("smb-protocol-{}", std::process::id()));
-        std::fs::write(&path, "MIN_PROTOCOL=SMB3_10\nMAX_PROTOCOL=SMB3_11\n").unwrap();
-        let config = load(&path).unwrap();
-        assert_eq!(config["MIN_PROTOCOL"], "SMB3_11");
-        assert_eq!(config["MAX_PROTOCOL"], "SMB3_11");
-        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -718,11 +657,10 @@ mod tests {
         ] {
             assert!(parse(&format!("{base}{s}\n")).is_err(), "{s}");
         }
-        assert!(parse("SHARE_PATH=/data/../etc\n").is_err());
     }
 
     #[test]
-    fn update_legacy_alias_and_remove_extra_share() {
+    fn update_share_and_remove_extra_share() {
         let mut c = parse(
             "SHARE_COUNT=2\n\
              SHARE_1_NAME=InternalStorage\nSHARE_1_PATH=/storage/emulated/0\nSHARE_1_READ_ONLY=0\n\
@@ -732,7 +670,7 @@ mod tests {
         update(
             &mut c,
             &[
-                "SHARE_PATH=/sdcard".into(),
+                "SHARE_1_PATH=/sdcard".into(),
                 "SHARE_2_NAME=Downloads".into(),
             ],
         )
@@ -752,7 +690,7 @@ mod tests {
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        let p = dir.join("config.conf");
+        let p = dir.join("config.json");
         let c = parse(
             "SHARE_COUNT=1\n\
              SHARE_1_NAME=Test\n\
@@ -767,7 +705,50 @@ mod tests {
         bad.insert("PORT".into(), "0".into());
         assert!(save(&p, &bad).is_err());
         assert_eq!(std::fs::read(&p).unwrap(), before);
-        std::fs::remove_file(p).unwrap();
+        std::fs::remove_file(&p).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn migrates_legacy_conf_to_json_and_removes_conf() {
+        let dir = std::path::PathBuf::from(format!(
+            "/data/local/tmp/smbctl-migrate-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conf = dir.join("config.conf");
+        let json = dir.join("config.json");
+        std::fs::write(
+            &conf,
+            "AUTO_START=1\n\
+             AUTH_MODE=user\n\
+             SMB_USERNAME=testuser\n\
+             PORT=1445\n\
+             SHARE_COUNT=2\n\
+             SHARE_1_NAME=InternalStorage\n\
+             SHARE_1_PATH=/storage/emulated/0\n\
+             SHARE_1_READ_ONLY=0\n\
+             SHARE_1_ENABLED=1\n\
+             SHARE_2_NAME=Music\n\
+             SHARE_2_PATH=/storage/emulated/0/Music\n\
+             SHARE_2_READ_ONLY=1\n\
+             SHARE_2_ENABLED=0\n",
+        )
+        .unwrap();
+        let loaded = load(&json).unwrap();
+        assert_eq!(loaded["AUTO_START"], "1");
+        assert_eq!(loaded["AUTH_MODE"], "user");
+        assert_eq!(loaded["SMB_USERNAME"], "testuser");
+        assert_eq!(loaded["PORT"], "1445");
+        let list = shares(&loaded).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[1].name, "Music");
+        assert!(list[1].read_only);
+        assert!(!list[1].enabled);
+        assert!(json.exists());
+        assert!(!conf.exists());
+        assert_eq!(load(&json).unwrap(), loaded);
+        std::fs::remove_file(json).unwrap();
         std::fs::remove_dir(dir).unwrap();
     }
 }

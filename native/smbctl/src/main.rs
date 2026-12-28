@@ -23,7 +23,6 @@ use std::{
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const DATA_ROOT: &str = "/data/adb/android-smb-server";
-const WSD_LOCK_CLASS: &str = "com.smbserver.android.WsdMulticastLock";
 
 #[derive(Clone)]
 struct App {
@@ -65,7 +64,7 @@ impl App {
         Ok(())
     }
     fn cfg(&self) -> PathBuf {
-        self.data.join("config.conf")
+        self.data.join("config.json")
     }
     fn load(&self) -> Result<Config> {
         config::load(&self.cfg())
@@ -489,56 +488,8 @@ impl App {
             os::inotify(&[&self.data]).map_err(|e| format!("inotify 检查失败：{e}"))?;
         Ok(())
     }
-    fn retire_legacy(&self, module: &Path) -> Result<()> {
-        let lock = self.rt.join("network_watch.lock");
-        // Upgrade-only compatibility. Shell watcher and its netwatch ELF are no
-        // longer shipped; wait on pidfds instead of the old sleep/recheck loop.
-        for (record, argument) in [
-            ("netwatch_pid", module.join("bin/netwatch")),
-            ("pid", module.join("network_watch.sh")),
-        ] {
-            let pid = fs::read_to_string(lock.join(record))
-                .unwrap_or_default()
-                .trim()
-                .parse::<i32>()
-                .unwrap_or(0);
-            if pid <= 1 {
-                continue;
-            }
-            let cmd = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-            if !cmd
-                .split(|b| *b == 0)
-                .any(|v| v == argument.as_os_str().as_encoded_bytes())
-            {
-                continue;
-            }
-            let Ok(exe) = fs::read_link(format!("/proc/{pid}/exe")) else {
-                continue;
-            };
-            let ps: Vec<_> = os::processes(&[exe])?
-                .into_iter()
-                .filter(|p| {
-                    p.pid == pid
-                        && fs::read(format!("/proc/{pid}/cmdline")).ok().as_ref() == Some(&cmd)
-                })
-                .collect();
-            os::terminate(&ps)?;
-        }
-        if lock.exists() {
-            fs::remove_dir_all(lock)?;
-        }
-        Ok(())
-    }
     fn wait_boot(&self) -> Result<()> {
         storage::wait_equals("sys.boot_completed", "1", Duration::from_secs(120))
-    }
-    fn clean_legacy_watch_lock(&self) {
-        let lock = self.rt.join("watch.lock");
-        if lock.is_dir() {
-            if let Err(e) = fs::remove_dir_all(&lock) {
-                self.log(&format!("清理旧版监听锁失败：{e}"));
-            }
-        }
     }
     fn ensure_watcher(&self, c: &mut Config) -> Result<()> {
         if c["ENABLED"] != "1" {
@@ -583,9 +534,6 @@ impl App {
     }
     fn dispatch(&self, cmd: &str, args: &[String]) -> Result<()> {
         match cmd {
-            "retire-legacy" => {
-                self.retire_legacy(Path::new(args.first().ok_or("缺少旧模块路径")?))?
-            }
             // Keep read-only status queries serialized with lifecycle changes.
             // App::status() itself is called by card() while the caller already
             // holds this lock, so the lock belongs at the command boundary.
@@ -598,12 +546,19 @@ impl App {
                 println!("{}", serde_json::to_string_pretty(&self.status()?)?)
             }
             "get_config" => {
-                let mut c = config::with_legacy_aliases(&self.load()?)?;
+                let mut c = self.load()?;
                 c.insert(
                     "PASSWORD_SET".into(),
                     if self.password() { "1" } else { "0" }.into(),
                 );
                 println!("{}", serde_json::to_string(&c)?);
+            }
+            "get_flag" => {
+                let key = args.first().ok_or("缺少配置键名")?;
+                if !matches!(key.as_str(), "AUTO_START" | "ENABLED") {
+                    return Err(format!("不支持的开关键：{key}").into());
+                }
+                println!("{}", self.load()?[key.as_str()]);
             }
             "is_running" => {
                 let _lock = self.lock()?;
@@ -696,7 +651,6 @@ impl App {
                 println!("启动日志已准备");
             }
             "boot" => {
-                self.clean_legacy_watch_lock();
                 self.clear_network_wait();
                 {
                     let _lock = self.lock()?;
@@ -706,11 +660,6 @@ impl App {
                     self.log(&format!("设备名称同步启动失败：{error}"));
                 }
                 let auto_start = self.load()?["AUTO_START"] == "1";
-                config::atomic(
-                    &self.rt.join("boot_auto_start"),
-                    if auto_start { b"1" } else { b"0" },
-                    0o600,
-                )?;
                 if !auto_start {
                     let _lock = self.lock()?;
                     let mut c = self.load()?;

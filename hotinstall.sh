@@ -4,7 +4,6 @@ MODID="$(sed -n 's/^id=//p' "$MODDIR/module.prop" 2>/dev/null | tail -n 1)"
 [ -n "$MODID" ] || exit 2
 [ "$MODDIR" = "/data/adb/modules/$MODID" ] || exit 2
 RUNTIME=/data/adb/android-smb-server/runtime
-CFG=/data/adb/android-smb-server/config.conf
 
 # KSU may report a successful directory swap even if this callback fails.
 # Keep its reboot indicator until the new service state has been verified.
@@ -19,10 +18,9 @@ hot_fail() {
 }
 
 "$MODDIR/bin/smbctl" hot-activate || hot_fail 'initial reconciliation'
-rm -rf "$MODDIR/logs"
 ln -s "$RUNTIME/log" "$MODDIR/logs" || hot_fail 'log link'
 
-ENABLED="$(sed -n 's/^ENABLED=//p' "$CFG" 2>/dev/null | tail -n 1)"
+ENABLED="$("$MODDIR/bin/smbctl" get_flag ENABLED 2>/dev/null)"
 case "$ENABLED" in 1) ;; *) ENABLED=0 ;; esac
 
 if [ "$ENABLED" = "1" ]; then

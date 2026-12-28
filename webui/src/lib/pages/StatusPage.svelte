@@ -9,7 +9,7 @@
   import RefreshButton from '../components/RefreshButton.svelte';
   import InterfaceList from '../components/InterfaceList.svelte';
   import { activeTab } from '../stores/ui';
-  import type { ShareStatus, Status } from '../types';
+  import type { ShareStatus } from '../types';
 
   let privacyVisible = $state(false);
   let refreshingInterfaces = $state(false);
@@ -24,7 +24,7 @@
   let current = $derived($status);
   let busy = $derived($action !== null);
   let active = $derived(!!current && (current.running || current.waitingNetwork || current.waitingStorage));
-  let shareList = $derived(shareListFrom(current));
+  let shareList = $derived(current?.shares ?? []);
   let activeShareCount = $derived(current?.activeShareCount
     ?? shareList.filter(share => share.enabled !== '0').length);
   let shareCount = $derived(current?.shareCount ?? shareList.length);
@@ -39,18 +39,6 @@
   let listenScopeText = $derived(current
     ? (current.bindInterfaces === '1' ? $messages.listenTrusted : $messages.listenAll)
     : '-');
-
-  function shareListFrom(value: Status | null): ShareStatus[] {
-    if (!value) return [];
-    if (Array.isArray(value.shares) && value.shares.length) return value.shares;
-    return [{
-      name: value.shareName ?? '',
-      path: value.sharePath ?? '',
-      readOnly: value.readOnly ?? '0',
-      enabled: '1',
-      addresses: value.addresses ?? '',
-    }];
-  }
 
   function toWindowsPath(smb: string): string {
     const match = smb.trim().match(/^smb:\/\/([^/]+)\/(.*)$/i);

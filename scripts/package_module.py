@@ -29,7 +29,7 @@ if '--changelog-only' in sys.argv[1:]:
     raise SystemExit(0)
 
 files = [root / name for name in (
-    'module.prop', 'action.sh', 'control.sh', 'customize.sh', 'hotinstall.sh', 'diagnose.sh',
+    'module.prop', 'action.sh', 'customize.sh', 'hotinstall.sh', 'diagnose.sh',
     'service.sh', 'uninstall.sh', 'LICENSE', 'NOTICE.md'
 )]
 for folder in ('bin', 'META-INF', 'webroot', 'licenses'):

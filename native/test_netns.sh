@@ -30,7 +30,7 @@ ip link set lo up
 ip link add ethsmbrust type dummy
 ip addr add 10.223.1.1/24 dev ethsmbrust
 ip link set ethsmbrust up
-"$CTL" set_config AUTH_MODE=guest SHARE_NAME=RustNetns
+"$CTL" set_config AUTH_MODE=guest SHARE_COUNT=1 SHARE_1_NAME=RustNetns
 "$CTL" start
 wait_state '"running":true'
 attempts=0

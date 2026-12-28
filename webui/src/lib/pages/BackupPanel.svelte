@@ -9,7 +9,7 @@
   import { refreshStatus, status } from '../stores/status';
   import type { Config } from '../types';
 
-  const fallbackConfigPath = `${window.__ANDROID_SMB_DATA_DIR__ ?? '/data/adb/android-smb-server'}/config.conf`;
+  const fallbackConfigPath = `${window.__ANDROID_SMB_DATA_DIR__ ?? '/data/adb/android-smb-server'}/config.json`;
 
   let busy = $state(false);
   let importOpen = $state(false);

@@ -593,7 +593,7 @@ bin/smbctl                       Rust 管理核心及事件监听器
 bin/smbnotify.dex                系统通知发送 Dex
 bin/wsdd2                        WSD/LLMNR 发现守护进程
 bin/smbwsdlock                   原生 Wi‑Fi 多播锁辅助进程（Android 10+）
-bin/smbwsdlock.dex               Wi‑Fi 多播锁 Java 回退 Dex（Android 9）
+bin/smbwsdlock                   Wi‑Fi 多播锁原生辅助程序
 webroot/                         WebUI
 webroot/runtime-config.js        安装时写入当前模块目录和数据目录
 ```

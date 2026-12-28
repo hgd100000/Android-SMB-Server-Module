@@ -68,13 +68,7 @@ function extractShares(c: Config): ShareEditor[] {
       enabled: c[`SHARE_${i}_ENABLED`] !== '0',
     });
   }
-  if (result.length) return result;
-  return [{
-    name: c.SHARE_NAME ?? '',
-    path: c.SHARE_PATH ?? '',
-    readOnly: c.READ_ONLY === '1',
-    enabled: true,
-  }];
+  return result;
 }
 
 export function loadConfig(force = false): Promise<void> {

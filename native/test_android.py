@@ -29,14 +29,14 @@ def settle(predicate,timeout=15):
     raise AssertionError('event did not settle')
 try:
     call('watch-stop');call('stop')
-    call('selfcheck');call('set_config',f'SHARE_PATH={base}/share','SHARE_NAME=RustTest','PORT=1445','AUTH_MODE=guest','READ_ONLY=0','NOTIFY_ENABLED=0')
+    call('selfcheck');call('set_config','SHARE_COUNT=1',f'SHARE_1_PATH={base}/share','SHARE_1_NAME=RustTest','PORT=1445','AUTH_MODE=guest','SHARE_1_READ_ONLY=0','NOTIFY_ENABLED=0')
     previous=call('get_config').stdout
     assert call('set_config','PORT=0',ok=False).returncode
     assert call('get_config').stdout==previous
     literal=base+"/share 空格 ' $(touch SHOULD_NOT_EXIST)"
-    call('set_config','SHARE_PATH='+literal)
-    assert json.loads(call('get_config').stdout)['SHARE_PATH']==literal
-    call('set_config',f'SHARE_PATH={base}/share')
+    call('set_config','SHARE_1_PATH='+literal)
+    assert json.loads(call('get_config').stdout)['SHARE_1_PATH']==literal
+    call('set_config',f'SHARE_1_PATH={base}/share')
     results['config_literal_and_failed_update']=True
     with concurrent.futures.ThreadPoolExecutor() as pool:
         list(pool.map(lambda v:call('set_config',v),['WORKGROUP=RUSTTEST','NETBIOS_NAME=RUSTSMB']))
@@ -55,7 +55,7 @@ try:
     shell(f'kill -9 {master}')
     settle(lambda:status()['running'] and str(master) not in status()['pid'].split())
     results['pidfd_crash_recovery']=True
-    call('set_config','SHARE_NAME=RustChanged')
+    call('set_config','SHARE_1_NAME=RustChanged')
     settle(lambda:'[RustChanged]' in call('conf').stdout and status()['running'])
     results['inotify_config_reconcile']=True
     time.sleep(1)

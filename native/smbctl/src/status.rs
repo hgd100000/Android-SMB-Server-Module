@@ -44,17 +44,11 @@ impl App {
     pub(crate) fn status(&self) -> Result<serde_json::Value> {
         let c = self.load()?;
         let share_list = config::shares(&c)?;
-        let first = share_list
-            .iter()
-            .find(|share| share.enabled)
-            .or_else(|| share_list.first())
-            .ok_or("配置中没有共享")?;
         let active_share_count = share_list.iter().filter(|share| share.enabled).count();
         let n = os::network()?;
         let ps = self.pids()?;
         let running = self.ready_with(&c, &n, &ps);
-        let lock_native = !self.wsd_lock_native_pids()?.is_empty();
-        let lock_java = !self.wsd_lock_java_pids()?.is_empty();
+        let lock_running = !self.wsd_lock_pids()?.is_empty();
         let wsd_pids = self.wsd_pids()?;
         let wsd_interfaces = wsd_pids
             .iter()
@@ -95,12 +89,6 @@ impl App {
                 })
             })
             .collect::<Vec<_>>();
-        let addresses = if first.enabled {
-            share_addresses(&first.name)
-        } else {
-            String::new()
-        };
-        let first_read_only = if first.read_only { "1" } else { "0" };
         let lan_ips = n
             .iter()
             .map(|(_, a)| a.split('/').next().unwrap_or(""))
@@ -124,14 +112,9 @@ impl App {
             "waitingNetwork": waiting_network,
             "pid": ps.iter().map(|p| p.pid.to_string()).collect::<Vec<_>>().join(" "),
             "version": self.version("smbd"),
-            "sharePath": first.path.clone(),
-            "effectiveSharePath": self.effective_path(&first.path),
-            "shareName": first.name.clone(),
             "shareCount": share_list.len(),
             "activeShareCount": active_share_count,
             "shares": shares,
-            "readOnly": first_read_only,
-            "guest": c["AUTH_MODE"]=="guest",
             "authMode": c["AUTH_MODE"],
             "authLabel": mode,
             "smbUsername": c["SMB_USERNAME"],
@@ -144,7 +127,6 @@ impl App {
             "port": c["PORT"],
             "interfaces": effective_interfaces.join(" "),
             "interfaceDetails": interface_details,
-            "trustedLanInterfaces": os::key(&n),
             "lanGuard": true,
             "networkWatchMode": "rust-rtnetlink-inotify-pidfd",
             "wsdEnabled": c["WSD_ENABLED"],
@@ -153,13 +135,12 @@ impl App {
             "netbiosEnabled": c["NETBIOS_ENABLED"],
             "netbiosName": c["NETBIOS_NAME"],
             "netbiosRunning": !self.netbios_pids()?.is_empty(),
-            "wsdLockRunning": lock_native || lock_java,
-            "wsdLockMode": if lock_native { "native" } else if lock_java { "java" } else { "" },
+            "wsdLockRunning": lock_running,
+            "wsdLockMode": if lock_running { "native" } else { "" },
             "changeNotify": true,
             "kernelChangeNotify": true,
             "smb3DirectoryLeases": false,
-            "netwatchVersion": concat!("smbctl ", env!("CARGO_PKG_VERSION")),
-            "addresses": addresses,
+            "smbctlVersion": concat!("smbctl ", env!("CARGO_PKG_VERSION")),
             "lanIps": lan_ips,
             "configPath": self.cfg(),
             "confPath": self.rt.join("smb.conf")

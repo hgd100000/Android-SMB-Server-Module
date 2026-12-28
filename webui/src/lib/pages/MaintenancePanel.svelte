@@ -29,6 +29,9 @@
     ? 'rtnetlink + inotify + pidfd'
     : ($status?.networkWatchMode || '-'));
   let runtimeShares = $derived($status?.shares ?? []);
+  let runtimePrimaryAddress = $derived(
+    runtimeShares.find(share => share.enabled !== '0' && share.addresses)?.addresses || '-'
+  );
   let runtimeShareTotal = $derived($status?.shareCount ?? runtimeShares.length);
   let runtimeShareActive = $derived($status?.activeShareCount
     ?? runtimeShares.filter(share => share.enabled !== '0').length);
@@ -189,7 +192,7 @@
           <h4 class="runtime-group-title">{$messages.runtimeOverview}</h4>
           <div class="row">
             <div class="row-copy"><span class="row-title">{$messages.serviceAddressLabel}</span></div>
-            <span class="row-value mono">{$status?.addresses || '-'}</span>
+            <span class="row-value mono">{runtimePrimaryAddress}</span>
           </div>
           <div class="row">
             <div class="row-copy"><span class="row-title">{$messages.port}</span></div>
