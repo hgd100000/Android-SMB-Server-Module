@@ -35,7 +35,7 @@ declare global {
 }
 
 const MODULE_DIR = window.__ANDROID_SMB_MODULE_DIR__ ?? '/data/adb/modules/android-smb-server';
-const CONTROL_SCRIPT = `${MODULE_DIR}/control.sh`;
+const CONTROL_BIN = `${MODULE_DIR}/bin/smbctl`;
 let callbackSequence = 0;
 
 function bridge(): Bridge | null {
@@ -95,7 +95,7 @@ export function execRaw(command: string): Promise<ExecResult> {
 
 export function control(args: string[]): Promise<ExecResult> {
   const suffix = args.length ? ` ${args.join(' ')}` : '';
-  const command = `sh ${shQuote(CONTROL_SCRIPT)}${suffix}`;
+  const command = `${shQuote(CONTROL_BIN)}${suffix}`;
   // The APatch/KernelSU exec() bridge runs the command synchronously before
   // posting its callback. Rapid settings changes or restarts therefore block
   // the WebView while the shell command is running. spawn() is asynchronous
