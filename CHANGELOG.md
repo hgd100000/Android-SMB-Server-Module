@@ -1,4 +1,6 @@
-# v1.6beta1（2026-12-28）
+# v1.6beta2（2026-12-28）
+
+- 修复 WebUI `api.ts` 仍调用已移除 `control.sh` 的问题，改为直接调用 `bin/smbctl`。
 
 - 配置存储切换为结构化 `config.json`（含 `shares` 数组，`0600` 原子写入），保留一次性 `config.conf` → `config.json` 自动迁移，迁移成功后删除旧 `config.conf`（该迁移仅在 `v1.6` 保留，后续 `v1.6.1` / `v1.7` 移除）。
 - 新增 `smbctl get_flag AUTO_START|ENABLED`；`customize.sh` 与 `hotinstall.sh` 改为通过 `smbctl` 读取/初始化配置，不再直接 `sed` 解析配置文件。
