@@ -1,15 +1,15 @@
-# v1.6beta2（2026-12-28）
+# v1.6（2026-12-28）
 
-- 修复 WebUI `api.ts` 仍调用已移除 `control.sh` 的问题，改为直接调用 `bin/smbctl`。
+> **⚠️ 重要迁移提示：本版本将配置存储从 `config.conf` 切换为 `config.json`，并保留对 `v1.5.3` 及更早版本 `config.conf` 的一次性自动迁移（迁移成功后会删除旧 `config.conf`）。再下一个版本（`v1.6.1` 或 `v1.7`）将不再保留 `config.conf` 兼容，请先升级到 `v1.6` 完成迁移。**
 
-- 配置存储切换为结构化 `config.json`（含 `shares` 数组，`0600` 原子写入），保留一次性 `config.conf` → `config.json` 自动迁移，迁移成功后删除旧 `config.conf`（该迁移仅在 `v1.6` 保留，后续 `v1.6.1` / `v1.7` 移除）。
+- 配置存储切换为结构化 `config.json`（含 `shares` 数组，`0600` 原子写入），保留一次性 `config.conf` → `config.json` 自动迁移并在完成后删除旧 `config.conf`。
 - 新增 `smbctl get_flag AUTO_START|ENABLED`；`customize.sh` 与 `hotinstall.sh` 改为通过 `smbctl` 读取/初始化配置，不再直接 `sed` 解析配置文件。
-- 移除 `control.sh` 转发壳，`action.sh` 与 `customize.sh` 直接调用 `bin/smbctl`。
+- 移除 `control.sh` 转发壳，WebUI（`api.ts`）、`action.sh` 与 `customize.sh` 改为直接调用 `bin/smbctl`。
 - 移除 `boot_auto_start` 死代码、`retire-legacy` 子命令、`clean_legacy_watch_lock`、`MT_COMPAT_MODE`、旧单共享字段别名（`SHARE_NAME`/`SHARE_PATH`/`READ_ONLY`）以及旧版文件清理逻辑。
 - 移除 WSD 多播锁 Java 回退（`smbwsdlock.dex`），统一使用原生 `smbwsdlock` 并改用 Rust `Command` + `setsid` 直接启动（去掉 `/system/bin/sh` 包装壳）；移除不再使用的 `os::processes_cmdline`。
 - 精简 `status` JSON：移除顶层冗余单共享与旧格式字段，`netwatchVersion` 改名为 `smbctlVersion`，同步更新 WebUI。
 - 移除旧兼容脚本 `build/tools/samba_android/package-static-smbclient.py`；测试脚本统一使用 `SHARE_COUNT` / `SHARE_1_*` 新字段。
-- 测试版沿用 `versionCode 74`。
+- 正式版版本为 `v1.6`（`versionCode 75`）；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
 
 # v1.5.3（2026-12-26）
 

@@ -2,8 +2,8 @@
 
 在已获取 Root 权限的 Android 设备上运行 Samba `smbd`，通过 445 端口提供 SMB 服务，并使用模块 WebUI 管理共享、认证、协议、网络接口与日志。
 
-- 当前版本：`v1.5.3`
-- versionCode：`74`
+- 当前版本：`v1.6`
+- versionCode：`75`
 - 模块名称：`Android SMB Server`
 - 模块 ID：`android-smb-server`
 - Rust 管理核心：`1.0.0`
@@ -31,6 +31,18 @@
 
 作者没有编程基础，目前对 GitHub 还不太会用，暂时没有能力做更进一步的维护或功能开发，但会慢慢学习，尽量保持现有功能可用。本项目基于原作者 YAWAsau 的作品继续开发。如果遇到问题，欢迎通过 Issue 反馈；受个人能力所限，回复和处理可能较慢，也欢迎熟悉相关技术的朋友指正。
 
+## v1.6（2026-12-28）主要改动
+
+> **⚠️ 重要迁移提示：本版本将配置存储从 `config.conf` 切换为 `config.json`，并保留对 `v1.5.3` 及更早版本 `config.conf` 的一次性自动迁移（迁移成功后会删除旧 `config.conf`）。再下一个版本（`v1.6.1` 或 `v1.7`）将不再保留 `config.conf` 兼容，请先升级到 `v1.6` 完成迁移。**
+
+- 配置存储切换为结构化 `config.json`（含 `shares` 数组，`0600` 原子写入），保留一次性 `config.conf` → `config.json` 自动迁移并在完成后删除旧 `config.conf`。
+- 新增 `smbctl get_flag AUTO_START|ENABLED`；`customize.sh` 与 `hotinstall.sh` 改为通过 `smbctl` 读取/初始化配置，不再直接 `sed` 解析配置文件。
+- 移除 `control.sh` 转发壳，WebUI（`api.ts`）、`action.sh` 与 `customize.sh` 改为直接调用 `bin/smbctl`。
+- 移除 `boot_auto_start` 死代码、`retire-legacy` 子命令、`clean_legacy_watch_lock`、`MT_COMPAT_MODE`、旧单共享字段别名（`SHARE_NAME`/`SHARE_PATH`/`READ_ONLY`）以及旧版文件清理逻辑。
+- 移除 WSD 多播锁 Java 回退（`smbwsdlock.dex`），统一使用原生 `smbwsdlock` 并改用 Rust `Command` + `setsid` 直接启动；移除不再使用的 `os::processes_cmdline`。
+- 精简 `status` JSON：移除顶层冗余单共享与旧格式字段，`netwatchVersion` 改名为 `smbctlVersion`，同步更新 WebUI。
+- versionCode 75；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
+
 ## v1.5.3（2026-12-26）主要改动
 
 - WebUI 迁移至 Svelte 5 runes 语法，清理全部 24 个 legacy 警告（`svelte-check` 0 errors / 0 warnings）。
@@ -49,18 +61,6 @@
 - WebUI `SelectField` 的 `role="listbox"` 容器补充 `tabindex="-1"`，修复无障碍检查警告。
 - README 贡献者新增 Gemini。
 - versionCode 73；Rust 管理核心保持 `1.0.0`，WebUI 保持 `1.1.0`。
-
-## v1.5.1（2026-12-24）主要改动
-
-- 移除已无调用方的 `network_watch.sh` 旧入口，监听器统一由 `smbctl watch` 管理。
-- 模块 ZIP 不再包含内部 `sha256sum.txt`，整包校验使用发布目录的 `.zip.sha256` 文件。
-- WebUI 升级到 `1.1.0`：配置备份与恢复并入维护中心；运行状态改为详细的图形化诊断视图，诊断信息改为完整状态 JSON；“刷新状态与卡片”统一到日志与状态标题栏。
-- WebUI 新增统一 Material 风格下拉框，替换认证方式、协议和语言的原生选择框；长日志/诊断弹窗按屏幕安全区限高，标题与底部按钮固定，正文独立滚动。
-- 修复日志保留：`module.log.1` 轮转后不会被通用 1 MiB 截断误清空；自动删除 `log/cores` 下的崩溃转储；诊断报告严格保留最近 5 份，并补齐模块日志中的 Samba 辅助、wsdd2、wsdlock 日志。
-- 增加联想 ZUI 系统设备名称同步支持：写入 `Settings.System.key_device_major_name` 和 `Settings.Secure.bluetooth_name`，修复开启“同步系统设备名称（DHCP）”后，重启时模块的 WSD 设备名没有更新到联想设置页“本机名称”的问题。
-- 更新 GnuTLS 至 3.8.14、Nettle 至 4.0，并新增外部 Libtasn1 4.21.0 依赖；GMP 6.3.0 保持不变。GnuTLS 3.8.14 包含三项安全修复，六个 Samba 服务器 ELF 已重新编译并静态链接。
-- Rust 管理核心更新 libc 至 0.2.192（serde_json 保持 1.0.157），并同步 vendor。
-- versionCode 72；Rust 管理核心保持 `1.0.0`。
 
 完整历史更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -420,13 +420,13 @@ MODDIR=/data/adb/modules/android-smb-server
 常用命令：
 
 ```sh
-sh "$MODDIR/control.sh" start
-sh "$MODDIR/control.sh" stop
-sh "$MODDIR/control.sh" restart
-sh "$MODDIR/control.sh" status_text
-sh "$MODDIR/control.sh" log
-sh "$MODDIR/control.sh" conf
-sh "$MODDIR/control.sh" diagnose
+"$MODDIR/bin/smbctl" start
+"$MODDIR/bin/smbctl" stop
+"$MODDIR/bin/smbctl" restart
+"$MODDIR/bin/smbctl" status_text
+"$MODDIR/bin/smbctl" log
+"$MODDIR/bin/smbctl" conf
+"$MODDIR/bin/smbctl" diagnose
 ```
 
 完整命令：
@@ -438,6 +438,7 @@ restart
 status
 status_text
 get_config
+get_flag
 set_config
 save_restart
 set_password_hex
@@ -456,14 +457,13 @@ device-name-sync
 watch-stop
 selfcheck
 logs-prepare
-retire-legacy
 propwait
 ```
 
 示例：
 
 ```sh
-sh "$MODDIR/control.sh" set_config \
+"$MODDIR/bin/smbctl" set_config \
   AUTO_START=0 \
   AUTH_MODE=guest
 ```
@@ -471,7 +471,7 @@ sh "$MODDIR/control.sh" set_config \
 在服务运行时修改共享，建议使用 `save_restart`：
 
 ```sh
-sh "$MODDIR/control.sh" save_restart \
+"$MODDIR/bin/smbctl" save_restart \
   SHARE_COUNT=2 \
   SHARE_1_NAME=InternalStorage \
   SHARE_1_PATH=/storage/emulated/0 \
@@ -545,7 +545,7 @@ su
 ## 运行架构
 
 ```text
-WebUI / action.sh → control.sh → bin/smbctl
+WebUI / action.sh → bin/smbctl
   设置解析、JSON、进程与 socket 查询、原子保存、序列化启停
 
 service.sh → bin/smbctl boot
@@ -553,7 +553,7 @@ service.sh → bin/smbctl boot
              → 条件不满足：等待网络/存储解锁
              → 条件满足：正常启动（smbd + 原生监听器）
 
-control.sh start / restart / save_restart
+bin/smbctl start / restart / save_restart
   → 正常启动 smbd
   → 原生监听器仅在服务启动成功后拉起
 
@@ -573,7 +573,6 @@ smbd → samba-dcerpcd → rpcd_classic / rpcd_lsad / rpcd_winreg
 ```text
 META-INF/                         安装入口
 action.sh                        模块管理器动作按钮
-control.sh                        Rust 命令行兼容入口
 customize.sh                     安装及热更新流程
 hotinstall.sh                    KernelSU 原生热安装后的激活与验证
 service.sh                       开机 boot 入口
